@@ -1,7 +1,7 @@
 {
-  "name": "vilpe-dragons-order",
+  "name": "vilpe-frost-kings-order",
   "version": "1.0.0",
-  "description": "The Dragon's Order: a live D&D-style Halloween party game for VILPE",
+  "description": "The Frost King's Order: a live D&D-style Christmas party game for VILPE USA",
   "main": "server.js",
   "scripts": { "start": "node server.js" },
   "engines": { "node": ">=18" },

@@ -1,4 +1,4 @@
-// The Dragon's Order — live party game server. No dependencies.
+// The Frost King's Order — live party game server (VILPE USA Christmas edition). No dependencies.
 // Players: GET /        DM big screen: GET /host?key=HOST_KEY
 const http = require('http');
 const fs = require('fs');
@@ -6,7 +6,7 @@ const path = require('path');
 const G = require('./public/data.js');
 
 const PORT = process.env.PORT || 3000;
-const HOST_KEY = process.env.HOST_KEY || 'dragon';
+const HOST_KEY = process.env.HOST_KEY || 'frost';
 const PUB = path.join(__dirname, 'public');
 // image version: changes whenever any image file changes, so browsers never show stale cached art
 const IMGV = (() => { try { return ['img', 'audio'].flatMap(d => { try { return fs.readdirSync(path.join(__dirname, 'public', d)).map(f => { const st = fs.statSync(path.join(__dirname, 'public', d, f)); return d + f + st.size + st.mtimeMs; }); } catch (e) { return []; } }).join('').split('').reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36); } catch (e) { return String(Date.now()); } })();
@@ -22,12 +22,17 @@ const STATIC = {
 // ---------------- game state ----------------
 const rid = () => Math.random().toString(36).slice(2, 8);
 const fresh = () => ({ runId: rid(), phase: 'lobby', scene: 0, winner: -1, hand: [0, 0, 0], tally: [0, 0, 0], tie: false,
-  outcome: null, res: { g: 100, v: 0, m: 35 }, deadline: 0, guild: [], glory: {}, ending: null, awards: null, lastRolls: [], log: [] });
+  outcome: null, res: { g: 100, v: 0, m: 35 }, deadline: 0, guild: [], glory: {}, ending: null, awards: null, lastRolls: [], log: [], frost: null });
 let H = fresh();
 const players = new Map(); // pid -> {pid,n,c,vote:{k,v},roll:{k,r},conns,seen}
 const clients = new Set(); // {res,pid,host}
 const key = () => H.runId + '-' + H.scene;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+// ---- hit points and Yule Luck (derived from the class, so a class change can't refill them) ----
+const maxHp = p => { const c = G.cls(p.c); return c ? c.hp : 0; };
+const hpOf = p => Math.max(0, maxHp(p) - (p.dmg || 0));
+const luckOf = p => { const c = G.cls(p.c); return c ? Math.max(0, c.luck - (p.lu || 0)) : 0; };
+const rollDone = (p, k) => !!(p.roll && p.roll.k === k && p.roll.done);
 
 function online() {
   const now = Date.now();
@@ -54,11 +59,12 @@ function liveRolls() {
 // Auto-advance: once every online player has voted (or rolled), move on after a short pause
 let autoTimer = null, autoKey = '';
 const active = () => { const now = Date.now(); return online().filter(p => p.conns > 0 || now - p.seen < 15000); };
+const standing = () => active().filter(p => !p.out);
 const canGive = p => p.coins >= 20 || p.insp >= 6;
 function allDone() {
   const ps = active(); if (!ps.length) return false; const k = key();
   if (H.phase === 'vote') return ps.every(p => p.vote && p.vote.k === k);
-  if (H.phase === 'roll') return ps.every(p => p.roll && p.roll.k === k);
+  if (H.phase === 'roll') { const st = standing(); return st.length > 0 && st.every(p => rollDone(p, k)); }
   if (H.phase === 'rescue') return ps.every(p => p.done === k || !canGive(p)) || rescueNeed() === 0;
   return false;
 }
@@ -74,7 +80,7 @@ function checkAuto() {
 }
 function advance() {
   switch (H.phase) {
-    case 'lobby': H.phase = 'rules'; break;
+    case 'lobby': H.phase = 'rules'; for (const p of players.values()) if (p.n) { p.lockC = p.c; p.lockRun = H.runId; } break;
     case 'rules': H.phase = 'intro'; H.scene = 0; break;
     case 'intro': H.phase = 'vote'; H.hand = [0, 0, 0]; H.deadline = Date.now() + 45000; break;
     case 'vote': {
@@ -87,17 +93,65 @@ function advance() {
     case 'roll': computeRoll(); break;
     case 'rescue': finalizeRoll(); break;
     case 'result':
-      if (H.scene < G.SCENES.length - 1) { H.scene++; H.phase = 'intro'; H.outcome = null; H.winner = -1; H.lastRolls = []; H.rescue = null; H.roll = null; }
-      else { finishGame(); H.phase = 'ending'; }
+      if (H.frost && !H.frost.started && H.frost.list.length) startFrost();
+      else nextScene();
+      break;
+    case 'frost':
+      if (!frostAllDone()) resolveFrost(); // first click settles any missing saves on screen, the next one moves on
+      else nextScene();
       break;
     case 'ending': H.phase = 'awards'; H.reveal = (H.awards || []).length * 1500 + 4000; H.deadline = Date.now() + H.reveal; break;
     case 'awards': H.phase = 'story'; H.storyAt = Date.now(); H.deadline = 0; break;
-    case 'story': H = fresh(); for (const p of players.values()) resetStash(p); break;
+    case 'story': clearTimeout(frostTimer); H = fresh(); for (const p of players.values()) resetStash(p); break;
   }
 }
 const RESCUE_MS = 20000;
 let rescueTimer = null;
-function resetStash(p) { p.maxSt = 0; p.maxCold = 0; p.rebel = 0; p.coins = 0; p.insp = 0; p.streak = 0; p.cold = 0; p.given = 0; p.loot = null; p.vote = null; p.roll = null; p.done = null; }
+function resetStash(p) { p.maxSt = 0; p.maxCold = 0; p.rebel = 0; p.coins = 0; p.insp = 0; p.streak = 0; p.cold = 0; p.given = 0; p.loot = null; p.vote = null; p.roll = null; p.done = null;
+  p.dmg = 0; p.lu = 0; p.out = false; p.fell = -1; p.sv = 0; p.bit = 0; p.lucky = 0; p.lockC = null; p.lockRun = null; }
+function nextScene() {
+  clearTimeout(frostTimer); H.frost = null;
+  if (H.scene < G.SCENES.length - 1) { H.scene++; H.phase = 'intro'; H.outcome = null; H.winner = -1; H.lastRolls = []; H.rescue = null; H.roll = null; }
+  else { finishGame(); H.phase = 'ending'; }
+}
+// ---------------- frostbite saves ----------------
+const FROST_MS = 30000;
+let frostTimer = null;
+function startFrost() {
+  H.phase = 'frost'; H.frost.started = true; H.deadline = Date.now() + FROST_MS;
+  const tag = H.runId + '|' + H.scene;
+  clearTimeout(frostTimer);
+  frostTimer = setTimeout(() => { if (H.phase === 'frost' && H.runId + '|' + H.scene === tag && !frostAllDone()) { resolveFrost(); broadcast(); } }, FROST_MS + 300);
+}
+const frostAllDone = () => !H.frost || H.frost.list.every(e => e.done);
+function frostHit(e, p) {
+  e.done = true; e.wait = false; e.hit = true; e.at = Date.now();
+  if (p) { p.dmg = (p.dmg || 0) + 1; p.bit = (p.bit || 0) + 1; if (hpOf(p) <= 0 && !p.out) { p.out = true; p.fell = H.scene; e.fell = true; } }
+  frostLog();
+}
+function frostSaved(e, p) { e.done = true; e.wait = false; e.saved = true; e.at = Date.now(); if (p) p.sv = (p.sv || 0) + 1; frostLog(); }
+// settle a save after a roll: pass, wait for a Yule Luck decision, or take the frostbite
+function frostSettle(e, p) {
+  if (e.r >= H.frost.need) frostSaved(e, p);
+  else if (p && luckOf(p) > 0 && !p.out) e.wait = true;
+  else frostHit(e, p);
+}
+// deadline or DM click: roll for anyone who hasn't, and undecided players take the frostbite
+function resolveFrost() {
+  if (!H.frost) return;
+  for (const e of H.frost.list) {
+    if (e.done) continue;
+    const p = players.get(e.pid);
+    if (e.r == null) { e.r = G.d20(); e.auto = true; }
+    if (e.r >= H.frost.need) frostSaved(e, p); else frostHit(e, p);
+  }
+  clearTimeout(frostTimer); H.deadline = 0;
+}
+function frostLog() {
+  const last = H.log[H.log.length - 1]; if (!last || !H.frost || last.s !== H.scene) return;
+  last.bit = H.frost.list.filter(e => e.hit).map(e => e.n); last.fell = H.frost.list.filter(e => e.fell).map(e => e.n);
+  if (frostAllDone()) H.deadline = 0;
+}
 // Step 1 (end of rolling): guild average, personal streaks and loot. May open a rescue window.
 function computeRoll() {
   let rolls = liveRolls();
@@ -155,7 +209,15 @@ function finalizeRoll() {
   H.log.push({ s: H.scene, w: H.winner, tier, tier0: R.tier0, avg: Math.round(avg * 10) / 10, dc: sc.dc, tally: H.tally, tie: H.tie,
     hero: best ? { n: best.n, c: best.c, t: best.tot } : null,
     crit: totals.filter(x => x.r === 20 && x.phone).map(x => x.n).slice(0, 6), fum: totals.filter(x => x.r === 1 && x.phone).map(x => x.n).slice(0, 6),
-    rescued: G.TIERS.indexOf(tier) > G.TIERS.indexOf(R.tier0), resc: !!H.rescue, pts, donor: donor ? donor.n : null });
+    rescued: G.TIERS.indexOf(tier) > G.TIERS.indexOf(R.tier0), resc: !!H.rescue, pts, donor: donor ? donor.n : null, bit: [], fell: [] });
+  // who must resist the frost: everyone still standing whose own total missed the difficulty
+  const need = G.frostNeed(tier);
+  H.frost = null;
+  if (need > 0) {
+    const list = totals.filter(x => x.phone && x.tot < sc.dc).map(x => players.get(x.pid)).filter(p => p && p.n && !p.out)
+      .map(p => ({ pid: p.pid, id: p.pub, n: p.n, c: p.c, r: null, done: false, wait: false, hit: false, saved: false, fell: false, lk: 0 }));
+    if (list.length) H.frost = { k: key(), tier, need, started: false, list };
+  }
   for (const x of totals) {
     if (!x.phone) continue;
     const g = H.glory[x.pid] || (H.glory[x.pid] = { n: x.n, sum: 0, raw: 0, n20: 0, n1: 0, hi: 0, cnt: 0 });
@@ -176,7 +238,7 @@ function finishGame() {
   H.ending = { id, v: r.v, m: r.m, g: r.g };
   const ps = [...players.values()].filter(p => p.n && H.glory[p.pid]);
   const st = ps.map(p => { const g = H.glory[p.pid]; return { n: p.n, c: p.c, pts: g.sum, avg: Math.round(g.raw / g.cnt * 10) / 10, n20: g.n20, n1: g.n1, hi: g.hi,
-    st: p.maxSt || 0, cd: p.maxCold || 0, rb: p.rebel || 0, co: p.coins, in: p.insp, gv: p.given }; }).sort((a, b) => b.pts - a.pts);
+    st: p.maxSt || 0, cd: p.maxCold || 0, rb: p.rebel || 0, co: p.coins, in: p.insp, gv: p.given, hp: hpOf(p), max: maxHp(p), sv: p.sv || 0, out: !!p.out }; }).sort((a, b) => b.pts - a.pts);
   H.stats = st.slice(0, 24);
   const aw = [];
   const top = (f, ok) => { const c = st.filter(ok || (() => true)).sort(f)[0]; return c; };
@@ -190,6 +252,7 @@ function finishGame() {
     { const p = top((a, b) => b.in - a.in, p => p.in > 0); add('insp', p, p && p.in); }
     { const p = top((a, b) => b.co - a.co, p => p.co > 0); add('rich', p, p && p.co); }
     { const p = top((a, b) => b.st - a.st, p => p.st >= 2); add('streak', p, p && p.st); }
+    { const p = top((a, b) => (b.sv - a.sv) || (b.hp - a.hp), p => p.sv >= 2 && !p.out); add('tough', p, p && p.sv); }
     { const p = top((a, b) => (b.n20 - a.n20) || (b.hi - a.hi)); add('luck', p, p.n20 ? p.n20 : p.hi); if (aw.length) aw[aw.length - 1].hi = !p.n20; }
     { const p = top((a, b) => b.pts - a.pts); add('mvp', p, p.pts); }
   }
@@ -207,13 +270,19 @@ function publicState() {
     rescue: H.phase === 'rescue' && H.rescue ? { pts: H.rescue.pts, target: H.rescue.target, thr: H.rescue.thr, need: rescueNeed(),
       givers: Object.values(H.rescue.givers).sort((a, b) => b.pts - a.pts).slice(0, 12) } : null,
     left: Math.max(0, H.deadline - Date.now()), ending: H.ending, awards: H.awards, stats: (H.phase === 'awards' || H.phase === 'story') ? H.stats : null, storyMs: H.phase === 'story' ? Date.now() - H.storyAt : 0, iv: IMGV, reveal: H.reveal || 0, guild: H.guild, lastRolls: H.lastRolls, log: H.log,
-    players: listed().map(p => ({ id: p.pub, n: p.n, c: p.c, voted: !!(p.vote && p.vote.k === k), r: p.roll && p.roll.k === k ? p.roll.r : null, st: p.streak, cd: p.cold, done: p.done === k })),
+    players: listed().map(p => ({ id: p.pub, n: p.n, c: p.c, voted: !!(p.vote && p.vote.k === k), r: p.roll && p.roll.k === k ? p.roll.r : null, rd: rollDone(p, k), lk: p.roll && p.roll.k === k ? p.roll.lk || 0 : 0,
+      st: p.streak, cd: p.cold, done: p.done === k, hp: hpOf(p), max: maxHp(p), luck: luckOf(p), out: !!p.out })),
+    frost: H.frost && (H.phase === 'frost' || H.phase === 'result') ? { need: H.frost.need, tier: H.frost.tier, started: H.frost.started, all: frostAllDone(),
+      list: H.frost.list.map(e => { const p = players.get(e.pid); return { id: e.id, n: e.n, c: e.c, r: e.r, done: e.done, wait: e.wait, hit: e.hit, saved: e.saved, fell: e.fell, lk: e.lk, auto: !!e.auto, at: e.at || 0, hp: p ? hpOf(p) : 0, max: p ? maxHp(p) : 0 }; }) } : null,
   };
 }
 function meOf(pid) {
   const p = players.get(pid); if (!p || !p.n) return null; const k = key();
-  return { n: p.n, c: p.c, v: p.vote && p.vote.k === k ? p.vote.v : -1, r: p.roll && p.roll.k === k ? p.roll.r : null,
-    coins: p.coins, insp: p.insp, st: p.streak, cd: p.cold, given: p.given, loot: p.loot && p.loot.k === k ? p.loot : null, done: p.done === k };
+  const fe = H.frost && H.frost.started ? H.frost.list.find(e => e.pid === pid) : null;
+  return { n: p.n, c: p.c, v: p.vote && p.vote.k === k ? p.vote.v : -1, r: p.roll && p.roll.k === k ? p.roll.r : null, rd: rollDone(p, k), rlk: p.roll && p.roll.k === k ? p.roll.lk || 0 : 0,
+    coins: p.coins, insp: p.insp, st: p.streak, cd: p.cold, given: p.given, loot: p.loot && p.loot.k === k ? p.loot : null, done: p.done === k,
+    hp: hpOf(p), max: maxHp(p), luck: luckOf(p), out: !!p.out, fell: p.fell,
+    frost: H.phase === 'frost' && H.frost ? (fe ? { need: H.frost.need, tier: H.frost.tier, r: fe.r, done: fe.done, wait: fe.wait, hit: fe.hit, saved: fe.saved, fell: fe.fell, lk: fe.lk } : { safe: true, need: H.frost.need }) : null };
 }
 function send(cl, st) {
   const payload = cl.host ? st : { ...st, players: undefined, me: meOf(cl.pid), count: st.players.length };
@@ -296,8 +365,9 @@ const server = http.createServer(async (req, res) => {
     if (route === '/api/host') {
       if (b.key !== HOST_KEY) return json(res, 403, { error: 'bad_key' });
       if (b.action === 'next') { if (!b.from || b.from === H.runId + '|' + H.scene + '|' + H.phase) advance(); }
-      else if (b.action === 'reset') { clearTimeout(rescueTimer); H = fresh(); for (const p of players.values()) resetStash(p); }
+      else if (b.action === 'reset') { clearTimeout(rescueTimer); clearTimeout(frostTimer); H = fresh(); for (const p of players.values()) resetStash(p); }
       else if (b.action === 'guild' && H.phase === 'roll' && H.guild.length < 40) H.guild.push(G.d20());
+      else if (process.env.TEST_HOOKS === '1' && b.action === 'dmg' && typeof b.n === 'string') { for (const p of players.values()) if (p.n === b.n) p.dmg = Math.max(0, +b.d || 0); if (hpOf(p) <= 0) { p.out = true; p.fell = H.scene; } } // local testing only
       else if (b.action === 'kick' && typeof b.n === 'string') { for (const p of players.values()) if (p.n === b.n) { p.n = ''; p.c = ''; }  checkAuto(); }
       broadcast(); return json(res, 200, { ok: true });
     }
@@ -307,6 +377,9 @@ const server = http.createServer(async (req, res) => {
       const n = String(b.n || '').replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮]/g, '').trim().replace(/\s+/g, ' ');
       let n2 = Array.from(n).slice(0, 18).join('').trim();
       if (!n2 || !G.cls(b.c)) return json(res, 400, { error: 'bad_input' });
+      // once the adventure has started, a hero keeps their class (and so their hit points and Yule Luck)
+      if (H.phase !== 'lobby' && p.lockRun === H.runId && p.lockC) b.c = p.lockC;
+      if (H.phase !== 'lobby' && p.lockRun !== H.runId) { p.lockC = b.c; p.lockRun = H.runId; }
       const taken = x => [...players.values()].some(q => q !== p && q.n && q.n.toLowerCase() === x.toLowerCase());
       if (taken(n2)) { const base = Array.from(n2).slice(0, 15).join('').trim(); let i = 2; while (taken(base + ' ' + i)) i++; n2 = base + ' ' + i; }
       p.n = n2; p.c = b.c; broadcast(); return json(res, 200, { ok: true, me: meOf(p.pid) });
@@ -319,8 +392,41 @@ const server = http.createServer(async (req, res) => {
     }
     if (route === '/api/roll') {
       if (H.phase !== 'roll') return json(res, 409, { error: 'not_rolling' });
-      if (!(p.roll && p.roll.k === key())) p.roll = { k: key(), r: G.d20(), c: p.c };
+      if (p.out) return json(res, 409, { error: 'frozen', me: meOf(p.pid) });
+      if (!(p.roll && p.roll.k === key())) {
+        const sc = G.SCENES[H.scene], o = sc.o[H.winner], r = G.d20();
+        // nothing to decide when the roll already beats the difficulty or there is no Yule Luck left
+        p.roll = { k: key(), r, c: p.c, lk: 0, done: G.rollTotal(r, p.c, o.tag) >= sc.dc || luckOf(p) === 0 };
+      }
       broadcast(); checkAuto(); return json(res, 200, { ok: true, me: meOf(p.pid) });
+    }
+    if (route === '/api/save') {
+      if (H.phase !== 'frost' || !H.frost) return json(res, 409, { error: 'not_frost' });
+      const e = H.frost.list.find(x => x.pid === p.pid); if (!e) return json(res, 409, { error: 'safe', me: meOf(p.pid) });
+      if (e.r == null && !e.done) { e.r = G.d20(); frostSettle(e, p); }
+      broadcast(); return json(res, 200, { ok: true, me: meOf(p.pid) });
+    }
+    if (route === '/api/luck') {
+      if (p.out || luckOf(p) <= 0) return json(res, 409, { error: 'no_luck', me: meOf(p.pid) });
+      if (H.phase === 'roll') {
+        const k = key(); if (!(p.roll && p.roll.k === k) || p.roll.done) return json(res, 409, { error: 'not_now', me: meOf(p.pid) });
+        const sc = G.SCENES[H.scene], o = sc.o[H.winner], r2 = G.d20();
+        p.lu++; p.lucky = (p.lucky || 0) + 1; p.roll.lk++;
+        if (G.rollTotal(r2, p.c, o.tag) > G.rollTotal(p.roll.r, p.c, o.tag)) p.roll.r = r2;
+        p.roll.done = G.rollTotal(p.roll.r, p.c, o.tag) >= sc.dc || luckOf(p) === 0;
+        broadcast(); checkAuto(); return json(res, 200, { ok: true, r2, me: meOf(p.pid) });
+      }
+      if (H.phase === 'frost' && H.frost) {
+        const e = H.frost.list.find(x => x.pid === p.pid); if (!e || e.done || e.r == null) return json(res, 409, { error: 'not_now', me: meOf(p.pid) });
+        const r2 = G.d20(); p.lu++; p.lucky = (p.lucky || 0) + 1; e.lk++; e.r = Math.max(e.r, r2); frostSettle(e, p);
+        broadcast(); return json(res, 200, { ok: true, r2, me: meOf(p.pid) });
+      }
+      return json(res, 409, { error: 'not_now', me: meOf(p.pid) });
+    }
+    if (route === '/api/keep') {
+      if (H.phase === 'roll') { const k = key(); if (p.roll && p.roll.k === k) p.roll.done = true; broadcast(); checkAuto(); return json(res, 200, { ok: true, me: meOf(p.pid) }); }
+      if (H.phase === 'frost' && H.frost) { const e = H.frost.list.find(x => x.pid === p.pid); if (e && !e.done && e.r != null) frostHit(e, p); broadcast(); return json(res, 200, { ok: true, me: meOf(p.pid) }); }
+      return json(res, 409, { error: 'not_now', me: meOf(p.pid) });
     }
     if (route === '/api/give') {
       if (H.phase !== 'rescue' || !H.rescue) return json(res, 409, { error: 'not_rescue' });
@@ -342,4 +448,4 @@ const server = http.createServer(async (req, res) => {
   res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('Not found');
 });
 server.keepAliveTimeout = 65000;
-server.listen(PORT, () => console.log('The Dragon\'s Order listening on ' + PORT));
+server.listen(PORT, () => console.log('The Frost King\'s Order listening on ' + PORT));

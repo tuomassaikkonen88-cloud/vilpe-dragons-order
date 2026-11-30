@@ -1,13 +1,16 @@
 (function(){
-const {RULES,CLASSES,TAGS,SCENES,ENDINGS,T,cls,d20,rollTotal,tierOf,modOf,TIERS,storyOf}=window.GAME;
+const {RULES,CLASSES,TAGS,SCENES,ENDINGS,T,cls,d20,rollTotal,tierOf,modOf,TIERS,storyOf,frostNeed}=window.GAME;
+// English-only edition: mirror every text as .fi so the (formerly bilingual) TV helpers keep working
+SCENES.forEach(sc=>{sc.fi=sc.en;sc.o.forEach(o=>o.fi=o.en);});Object.values(ENDINGS).forEach(e=>e.fi=e.en);Object.values(TAGS).forEach(x=>x.fi=x.en);
+CLASSES.forEach(c=>c.fi=c.en);RULES.title.fi=RULES.title.en;RULES.quest.fi=RULES.quest.en;RULES.stake.fi=RULES.stake.en;RULES.cards.forEach(c=>c.fi=c.en);
 const reduceMotion=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 const $=s=>document.querySelector(s);
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let lang=ls.get('vf_lang',(navigator.language||'fi').toLowerCase().startsWith('fi')?'fi':'en'); if(lang!=='fi'&&lang!=='en')lang='fi';
+let lang='en';
 const t=k=>(T[lang][k]??T.en[k]??k);
 const L=o=>o[lang]||o.en;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=n=>Math.round(n).toLocaleString(lang==='fi'?'fi-FI':'en-US');
+const fmt=n=>Math.round(n).toLocaleString('en-US');
 const moodWord=m=>t('mood'+Math.min(4,Math.floor(m/20.001)));
 const tagLabel=tag=>L(TAGS[tag]);
 const sgn=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'±0';
@@ -15,12 +18,15 @@ const modCls=n=>n>0?'mod-up':n<0?'mod-down':'mod-zero';
 const skillList=c=>Object.entries(c.sk).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span class="sk ${modCls(v)}"><b class="num">${sgn(v)}</b> ${esc(tagLabel(k))}</span>`).join('');
 const modChips=tag=>[...CLASSES].sort((a,b)=>modOf(b.id,tag)-modOf(a.id,tag)).map(c=>`<span class="pill ${modCls(modOf(c.id,tag))}">${c.ic} ${sgn(modOf(c.id,tag))}</span>`).join('');
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
-const langSw=()=>`<div class="lang" role="group" aria-label="Language"><button type="button" data-lang="fi" aria-pressed="${lang==='fi'}">FI</button><button type="button" data-lang="en" aria-pressed="${lang==='en'}">EN</button></div>`;
+const langSw=()=>'';
+const hearts=(hp,max)=>{let h='';for(let i=0;i<max;i++)h+=i<hp?'❤️':'🤍';return `<span class="hearts" aria-label="${hp} of ${max} hit points">${h}</span>`;};
+const luckPips=n=>n>0?`<span class="luckp" aria-label="${n} Yule Luck">${'🍀'.repeat(n)}</span>`:'';
+const portrait=(id,cls)=>`<img class="por ${cls||''}" src="/img/cls-${id}.png?v=${S&&S.iv||''}" alt="" onerror="this.remove()">`;
 function deltaHtml(d,share){
   if(!d)return'';const o=[];
   if(share)o.push(`<span class="delta ${share>0?'up':'down'}">${share>0?'+':''}${share} 🪙</span>`);
-  if(d.v)o.push(`<span class="delta ${d.v>0?'up':'down'}">${d.v>0?'+':''}${fmt(d.v)} ${lang==='fi'?'tuuletinta':'vents'}</span>`);
-  if(d.m)o.push(`<span class="delta ${d.m>0?'up':'down'}">${d.m>0?'+':''}${d.m} ${lang==='fi'?'mieliala':'mood'}</span>`);
+  if(d.v)o.push(`<span class="delta ${d.v>0?'up':'down'}">${d.v>0?'+':''}${fmt(d.v)} sensors</span>`);
+  if(d.m)o.push(`<span class="delta ${d.m>0?'up':'down'}">${d.m>0?'+':''}${d.m} mood</span>`);
   return o.length?`<div class="deltas">${o.join('')}</div>`:'';
 }
 
@@ -31,7 +37,7 @@ let pid=ls.get('vf_pid','');if(!/^[a-z0-9]{8,32}$/.test(pid)){pid=(Math.random()
 
 let storyRecv=Date.now(),storyOff=0;
 let S=null,connected=false,everConnected=false,badKey=false,localDeadline=0;
-function render(){document.documentElement.lang=isHost?'fi':lang;if(isHost)renderHost();else renderPlayer();}
+function render(){document.documentElement.lang='en';if(isHost)renderHost();else renderPlayer();}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-lang]');if(b&&!isHost){lang=b.dataset.lang;ls.set('vf_lang',lang);render();}});
 
 /* ---------------- live connection ---------------- */
@@ -63,7 +69,7 @@ setInterval(()=>{
 
 /* ---------------- player ---------------- */
 let pickClass=null,rolling=false,pDrumUntil=0;
-const structKey=d=>[d.runId,d.phase,d.scene,d.winner,d.me?[d.me.n,d.me.c,d.me.v,d.me.r??'',d.me.coins,d.me.insp,d.me.done?1:0,d.me.st,d.me.cd].join(','):'-',d.awards?1:0,d.rescue&&d.rescue.need===0?1:0].join('|');
+const structKey=d=>[d.runId,d.phase,d.scene,d.winner,d.me?[d.me.n,d.me.c,d.me.v,d.me.r??'',d.me.coins,d.me.insp,d.me.done?1:0,d.me.st,d.me.cd,d.me.hp,d.me.luck,d.me.out?1:0,d.me.rd?1:0,d.me.rlk,JSON.stringify(d.me.frost||null)].join(','):'-',d.awards?1:0,d.rescue&&d.rescue.need===0?1:0].join('|');
 function updatePlayerLive(){const pc=document.getElementById('pcount');if(pc&&S)pc.textContent=(S.count||0)+' '+t('onlineN');const el=document.getElementById('pconn');if(el){el.className='conn '+(connected?'on':'off');el.textContent='● '+(connected?t('live'):t('reconnecting'));}
   const rn=document.getElementById('prNeed');if(rn&&S&&S.rescue){rn.innerHTML=S.rescue.need>0?`${esc(t('rescueNeed'))}: <b class="num">${S.rescue.need}</b> ${esc(t('rescuePts'))}`:`<b class="t-success">${esc(t('rescued'))}</b>`;}}
 function stashHtml(me){return `<div class="stash"><span class="sc">🪙 <b class="num">${me.coins||0}</b></span><span class="si">✨ <b class="num">${me.insp||0}</b></span>${me.st>=2?`<span class="streak hot">🔥 ${me.st} · ${esc(t('streakHot'))}</span>`:me.cd>=2?`<span class="streak cold">🧊 ${me.cd} · ${esc(t('streakCold'))}</span>`:''}</div>`;}
@@ -82,7 +88,8 @@ function renderPlayer(){
     h+=`<div class="card"><div class="muted">${esc(t('prologue'))}</div>
       <div class="field"><label for="pname">${esc(t('yourName'))}</label><input id="pname" maxlength="18" autocomplete="off" placeholder="${esc(t('namePh'))}" value="${esc(keepName||ls.get('vf_name',''))}"></div>
       <div class="field"><span style="font-weight:800">${esc(t('pickClass'))}</span><div class="classes">
-      ${CLASSES.map(c=>`<button type="button" class="cls" data-cls="${c.id}" aria-pressed="${pickClass===c.id}"><span class="ic">${c.ic}</span><b>${esc(L(c))}</b><small class="lootcls">${esc(t('lootClass'))}: ${c.loot==='coin'?'🪙 +3':'✨ +2'}</small><span class="sklist">${skillList(c)}</span></button>`).join('')}
+      ${CLASSES.map(c=>`<button type="button" class="cls" data-cls="${c.id}" aria-pressed="${pickClass===c.id}"><span class="chead">${portrait(c.id,'pc')}<span><b>${c.ic} ${esc(L(c))}</b><small class="cdesc">${esc(c.d)}</small></span></span>
+        <span class="hl">${hearts(c.hp,c.hp)}${c.luck?` <span class="luckl">${luckPips(c.luck)}</span>`:''}</span><small class="lootcls">${esc(t('lootClass'))}: ${c.loot==='coin'?'🪙 +3':'✨ +2'}</small><span class="sklist">${skillList(c)}</span></button>`).join('')}
       </div></div>
       <button class="btn" id="pjoin" type="button">${esc(t('joinBtn'))}</button><span id="pconn" class="conn center"></span></div>`;
     root.innerHTML=h;
@@ -98,12 +105,33 @@ function renderPlayer(){
     updatePlayerLive();return;
   }
   const c=cls(me.c);
-  document.body.classList.toggle('onfire',me.st>=2);document.body.classList.toggle('oniced',me.cd>=2&&!(me.st>=2));
-  h+=`<div class="hero"><span class="ic">${c.ic}</span><div style="min-width:0"><div class="nm">${esc(me.n)}</div><small class="muted">${esc(L(c))} · ${esc(t('lootClass'))}: ${c.loot==='coin'?'🪙 +3':'✨ +2'}</small><div class="sklist row">${skillList(c)}</div>${stashHtml(me)}</div></div>`;
+  document.body.classList.toggle('onfire',me.st>=2&&!me.out);document.body.classList.toggle('oniced',(me.cd>=2&&!(me.st>=2))||me.out);document.body.classList.toggle('frozen',!!me.out);
+  h+=`<div class="hero${me.out?' isfrozen':''}">${portrait(me.c,'ph')}<div style="min-width:0"><div class="nm">${esc(me.n)}</div><small class="muted">${c.ic} ${esc(L(c))} · ${esc(t('lootClass'))}: ${c.loot==='coin'?'🪙 +3':'✨ +2'}</small>
+    <div class="hpline">${me.out?`<b class="frz">🧊 ${esc(t('fallen'))}</b>`:hearts(me.hp,me.max)}${me.luck?` <span class="luckl">${luckPips(me.luck)}</span>`:''}</div><div class="sklist row">${skillList(c)}</div>${stashHtml(me)}</div></div>`;
   h+=playerBody(me,c);
   h+=`<div class="center" style="display:grid;gap:4px"><span id="pconn" class="conn"></span><button class="linkbtn" id="pchange" type="button">${esc(t('change'))}</button></div>`;
   root.innerHTML=h;
   $('#pchange').onclick=async()=>{pickClass=me.c;await api('leave',{pid});S={...S,me:null};renderPlayer();};
+  if(S.phase!=='lobby')$('#pchange').hidden=true;
+  const spin=(el,ms)=>{if(!el)return()=>{};el.classList.add('rolling');const iv=setInterval(()=>{el.textContent=d20();},70);return()=>clearInterval(iv);};
+  const lb=$('#pluck');
+  if(lb)lb.onclick=async()=>{
+    if(rolling)return;rolling=true;lb.disabled=true;const kb=$('#pkeep');if(kb)kb.disabled=true;
+    const stop=spin(document.querySelector('#player .die'));
+    const [r]=await Promise.all([api('luck',{pid}),new Promise(z=>setTimeout(z,900))]);
+    stop();rolling=false;if(r.me){S={...S,me:r.me};try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}
+    renderPlayer();
+  };
+  const kb=$('#pkeep');if(kb)kb.onclick=async()=>{kb.disabled=true;const r=await api('keep',{pid});if(r.me)S={...S,me:r.me};renderPlayer();};
+  const sb=$('#psavebtn');
+  if(sb)sb.onclick=async()=>{
+    if(rolling)return;rolling=true;
+    const stop=spin(sb);
+    const [r]=await Promise.all([api('save',{pid}),new Promise(z=>setTimeout(z,1100))]);
+    stop();rolling=false;
+    if(r.me){S={...S,me:r.me};const f=r.me.frost;try{navigator.vibrate&&navigator.vibrate(f&&f.hit?[200,80,200]:60)}catch(e){}}
+    renderPlayer();
+  };
   root.querySelectorAll('[data-vote]').forEach(b=>b.onclick=async()=>{
     const v=+b.dataset.vote;root.querySelectorAll('[data-vote]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
     const r=await api('vote',{pid,v});if(r.me){S={...S,me:r.me};renderPlayer();}
@@ -126,23 +154,27 @@ function playerBody(me,my){
   const head=`<div class="eyebrow">${esc(t('scene'))} ${S.scene+1}</div><h2>${esc(L(sc).t)}</h2>`;
   switch(S.phase){
     case 'lobby':return `<div class="card"><div class="eyebrow">VILPE</div><div class="narr">${esc(t('inLobby'))}</div><div class="muted num" id="pcount">${S.count||0} ${esc(t('onlineN'))}</div></div>`;
-    case 'rules':return `<div class="card prules"><div class="eyebrow">${esc(lang==='fi'?'Ennen kuin seikkailu alkaa':'Before the adventure begins')}</div><h2>${esc(RULES.title[lang])}</h2><p class="narr">${esc(RULES.quest[lang])}</p>
+    case 'rules':return `<div class="card prules"><div class="eyebrow">Before the adventure begins</div><h2>${esc(RULES.title[lang])}</h2><p class="narr">${esc(RULES.quest[lang])}</p>
       ${RULES.cards.map(c=>`<div class="prule"><b>${c.ic} ${esc(c[lang].t)}</b><span>${esc(c[lang].p)}</span></div>`).join('')}<p class="narr"><b>${esc(RULES.stake[lang])}</b></p></div>`;
     case 'intro':return `<div class="card">${head}<div class="narr">${esc(L(sc).n)}</div><div class="muted">${esc(t('listen'))}</div></div>`;
     case 'vote':
       return `<div class="card">${head}<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>${esc(t('voteNow'))}</b><span class="timer num js-timer"></span></div>
        ${sc.o.map((o,i)=>`<button type="button" class="opt" data-vote="${i}" aria-pressed="${me.v===i}"><span class="ttl">${String.fromCharCode(65+i)}. ${esc(L(o).t)}</span><span class="meta"><span class="pill">${esc(tagLabel(o.tag))}</span><span class="pill ${modCls(modOf(me.c,o.tag))}">${sgn(modOf(me.c,o.tag))} ${esc(t('yourBonus'))}</span></span></button>`).join('')}
-       ${me.v>=0?`<div class="muted center">${esc(t('voted'))}</div>`:''}</div>`;
+       ${me.v>=0?`<div class="muted center">${esc(t('voted'))}</div>`:''}${me.out?`<div class="frznote">🧊 ${esc(t('frozenVote'))}</div>`:''}</div>`;
     case 'roll':{
       const o=sc.o[S.winner];let inner;
-      if(me.r==null){
+      if(me.out){
+        inner=`<div class="rollbig"><div class="die frozen" aria-hidden="true">🧊</div><b>${esc(t('frozenMe'))}</b><div class="muted">${esc(t('frozenRoll'))}</div></div>`;
+      }else if(me.r==null){
         inner=`<div class="rollbig"><b>${esc(t('rollNow'))}</b><button type="button" class="die" id="prollbtn" aria-label="${esc(t('tapRoll'))}">20</button><span class="muted">${esc(t('tapRoll'))}</span><span class="timer num js-timer"></span></div>`;
       }else{
-        const b=modOf(me.c,o.tag),tot=rollTotal(me.r,me.c,o.tag);
-        inner=`<div class="rollbig"><span class="muted">${esc(t('rolled'))}</span><div class="die ${me.r===20?'crit':me.r===1?'fum':''}">${me.r}</div>
-         <div class="mathline num">${me.r===1?'1 → 0':`${me.r}${b?` ${b>0?'+':'−'} ${Math.abs(b)} (${esc(tagLabel(o.tag))})`:''}${me.r===20?' + 5':''} = ${tot}`}</div>
+        const b=modOf(me.c,o.tag),tot=rollTotal(me.r,me.c,o.tag),below=tot<sc.dc;
+        inner=`<div class="rollbig"><span class="muted">${esc(t('rolled'))}${me.rlk?` · 🍀×${me.rlk}`:''}</span><div class="die ${me.r===20?'crit':me.r===1?'fum':''}">${me.r}</div>
+         <div class="mathline num">${me.r===1?'1 → 0':`${me.r}${b?` ${b>0?'+':'−'} ${Math.abs(b)} (${esc(tagLabel(o.tag))})`:''}${me.r===20?' + 5':''} = ${tot}`} <span class="muted">${esc(t('vsDc'))} ${sc.dc}</span></div>
          ${me.r===20?`<b class="t-legendary">${esc(t('nat20'))}</b>`:me.r===1?`<b class="t-fail">${esc(t('nat1'))}</b>`:''}
-         <div class="muted">${esc(t('waitReveal'))}</div></div>`;
+         ${!me.rd&&me.luck>0?`<div class="luckbox"><div>${esc(t('belowDc'))}</div><button type="button" class="btn luck" id="pluck">${esc(t('luckUse'))} <small>(${me.luck} ${esc(t('luckLeft'))})</small></button><small class="muted">${esc(t('luckHelp'))}</small><button type="button" class="btn ghost" id="pkeep">${esc(t('keepRoll'))}</button><span class="timer num js-timer"></span></div>`
+           :`<div class="muted">${me.rlk?esc(t('luckUsed'))+' ':''}${esc(t('waitReveal'))}</div>`}
+         ${below&&me.rd?`<div class="frznote sm">❄️ Below the difficulty: if the plan doesn't fully succeed, you'll face a frostbite save.</div>`:''}</div>`;
       }
       return `<div class="card">${head}<div><span class="muted">${esc(t('chosen'))}:</span> <b>${esc(L(o).t)}</b> <span class="pill ${modCls(modOf(me.c,o.tag))}">${esc(tagLabel(o.tag))} ${sgn(modOf(me.c,o.tag))}</span></div>${inner}</div>`;}
     case 'rescue':{
@@ -153,6 +185,20 @@ function playerBody(me,my){
         <div class="givebtns"><button type="button" class="btn" data-give="coins"${ok||me.coins<20||me.done?' disabled':''}>🪙 ${esc(t('giveCoins'))}</button><button type="button" class="btn insp" data-give="insp"${ok||me.insp<6||me.done?' disabled':''}>✨ ${esc(t('giveInsp'))}</button></div>
         ${me.given?`<div class="muted num">${esc(t('gaveTotal'))}: ${me.given} ${esc(t('rescuePts'))}</div>`:''}
         ${me.done?`<div class="muted center">${esc(t('rescueDoneMsg'))}</div>`:`<button type="button" class="btn ghost" id="pdone">${esc(t('rescueDone'))}</button>`}</div>`;}
+    case 'frost':{
+      const f=me.frost||{};
+      if(me.out&&!(f.fell)){return `<div class="card">${head}<div class="rollbig"><div class="die frozen" aria-hidden="true">🧊</div><b>${esc(t('frozenMe'))}</b><div class="muted">${esc(t('frozenHelp'))}</div></div></div>`;}
+      if(f.safe)return `<div class="card">${head}<div class="rollbig"><div class="die safe" aria-hidden="true">☕</div><b>${esc(t('frostSafe'))}</b><div class="muted">${esc(t('frostSub'))}</div></div></div>`;
+      let inner;
+      if(f.r==null){
+        inner=`<b class="frosthead">❄️ ${esc(t('frostYou'))}</b>${f.tier==='severe'?`<div class="muted">${esc(t('frostSevere'))}</div>`:''}<div class="frostneed">${esc(t('frostNeed').replace('{n}',f.need))}</div>
+          <button type="button" class="die icy" id="psavebtn" aria-label="${esc(t('frostRoll'))}">20</button><span class="muted">${esc(t('frostRoll'))}</span><span class="timer num js-timer"></span>`;
+      }else{
+        const res=f.done?(f.fell?`<b class="t-fail frzbig">${esc(t('frostFell'))}</b><div class="muted">${esc(t('frozenHelp'))}</div>`:f.hit?`<b class="t-fail">${esc(t('frostHit'))}</b>`:`<b class="t-success">${esc(t('frostSaved'))}</b>`)
+          :`<div class="luckbox"><div><b class="t-fail">${f.r} &lt; ${f.need}</b></div><button type="button" class="btn luck" id="pluck">${esc(t('luckUse'))} <small>(${me.luck} ${esc(t('luckLeft'))})</small></button><small class="muted">${esc(t('luckHelp'))}</small><button type="button" class="btn ghost" id="pkeep">${esc(t('frostTake'))}</button><span class="timer num js-timer"></span></div>`;
+        inner=`<b class="frosthead">❄️ ${esc(t('frostYou'))}</b><div class="frostneed">${esc(t('frostNeed').replace('{n}',f.need))}</div><div class="die icy ${f.done&&!f.hit?'saved':''} ${f.hit?'fum':''}">${f.r}</div>${f.lk?`<div class="muted">🍀×${f.lk}</div>`:''}${res}`;
+      }
+      return `<div class="card fcard">${head}<div class="rollbig">${inner}</div></div>`;}
     case 'result':{
       const o=sc.o[S.winner],oc=S.outcome||{};
       if(Date.now()<pDrumUntil)return `<div class="card">${head}<div class="rollbig"><div class="die rolling" aria-hidden="true">?</div><b>${esc(t('fateRolling'))}</b></div></div>`;
@@ -162,7 +208,7 @@ function playerBody(me,my){
        <div class="muted num">${esc(t('groupAvg'))}: ${oc.avg} · ${esc(t('dc'))} ${oc.dc}</div></div>`;}
     case 'story':{
       const log=S.log||[],e=S.ending&&ENDINGS[S.ending.id],mvp=((S.awards||[]).find(a=>a.k==='mvp'))||null;
-      return `<div class="card pstory"><div class="eyebrow">${esc(lang==='fi'?'Killan tarina':'The Tale of the Guild')}</div>
+      return `<div class="card pstory"><div class="eyebrow">The Tale of the Guild</div>
         ${e?`<h2 class="t-legendary">${esc(L(e).t)}</h2>`:''}${mvp?`<div>👑 <b>${esc(mvp.n)}</b></div>`:''}
         ${log.map(x=>{const sc=SCENES[x.s],o=sc.o[x.w];return `<div class="pchap"><div class="eyebrow">${esc(t('scene'))} ${x.s+1} · <span class="t-${x.tier}">${esc(t('tl_'+x.tier))}</span></div><b>${esc(L(sc).t)}</b><span class="muted">»${esc(L(o).t)}«${x.hero?` · ⭐ ${esc(x.hero.n)} ${x.hero.t}`:''}${x.rescued?` · 🛟 +${x.pts}`:''}</span></div>`;}).join('')}
         <p class="narr"><i>${esc(STORYFIN[lang])}</i></p></div>`;}
@@ -172,7 +218,7 @@ function playerBody(me,my){
         if(Date.now()<localDeadline){a=`<div class="awwatch">${esc(t('awardsWatch'))}</div>`;clearTimeout(window._awT);window._awT=setTimeout(renderPlayer,localDeadline-Date.now()+200);}
         else{const mine=(S.stats||[]).find(p=>p.n===me.n&&p.c===me.c);
         a=`<div class="eyebrow">${esc(t('awards'))}</div>`+S.awards.slice().reverse().map(x=>`<div class="hero" style="padding:8px 12px"><span class="ic" style="font-size:1.6rem">${AWI[x.k]||'🏅'}</span><div><small class="muted">${esc(t('aw_'+x.k))}</small><div class="nm">${esc(x.n)}</div>${x.n===me.n?`<b class="t-legendary">${esc(t('youWon'))}</b>`:''}</div></div>`).join('')
-          +(mine?`<div class="eyebrow">${esc(t('yourStats'))}</div><div class="mystats"><span>${esc(t('colAvg'))} <b>${mine.avg}</b></span><span>🎯 <b>${mine.pts}</b></span><span>🪙 <b>${mine.co}</b></span><span>✨ <b>${mine.in}</b></span><span>🔥 <b>${mine.st}</b></span><span>🎲20 <b>${mine.n20}</b></span></div>`:'');}
+          +(mine?`<div class="eyebrow">${esc(t('yourStats'))}</div><div class="mystats"><span>${esc(t('colAvg'))} <b>${mine.avg}</b></span><span>🎯 <b>${mine.pts}</b></span><span>🪙 <b>${mine.co}</b></span><span>❤️ <b>${mine.out?'🧊':mine.hp+'/'+mine.max}</b></span><span>🔥 <b>${mine.st}</b></span><span>🎲20 <b>${mine.n20}</b></span></div>`:'');}
       }
       return `<div class="card"><div class="eyebrow">${esc(t('theEnd'))}</div>${e?`<h2>${esc(L(e).t)}</h2>${S.ending?`<div class="deltas"><span class="delta ${S.ending.v>=10000?'up':'down'}">${esc(t('endStats'))} ${fmt(S.res.v)} ${esc(t('ofOrder'))}</span><span class="delta">${esc(t('mood'))}: ${esc(moodWord(S.res.m))}</span></div>`:''}<div class="narr">${esc(L(e).n)}</div>`:''}${a}</div>`;}
   }
@@ -198,23 +244,23 @@ function optCards(sc,mode){
   }).join('');
 }
 /* ---- bilingual helpers for the TV (Finnish first, English alongside) ---- */
-const tf=k=>T.fi[k]??T.en[k]??k, te=k=>T.en[k]??T.fi[k]??k;
-const BS=(fi,en,cls)=>`<span class="bi ${cls||''}"><span class="bf">${esc(fi)}</span><span class="be">${esc(en)}</span></span>`;
-const BI=(fi,en)=>fi===en?esc(fi):`${esc(fi)}<span class="bsep"> · </span><span class="bei">${esc(en)}</span>`;
+const tf=k=>T.en[k]??k, te=tf;
+const BS=(fi,en,cls)=>`<span class="bi ${cls||''}"><span class="bf">${esc(en)}</span></span>`;
+const BI=(fi,en)=>esc(en);
 const bks=(k,cls)=>BS(tf(k),te(k),cls), bki=k=>BI(tf(k),te(k));
 const moodKey=m=>'mood'+Math.min(4,Math.floor(m/20.001));
-const fmtFi=n=>Math.round(n).toLocaleString('fi-FI');
+const fmtFi=n=>Math.round(n).toLocaleString('en-US');
 const tagBi=tag=>BI(TAGS[tag].fi,TAGS[tag].en);
-const twoCol=(fi,en,cls)=>`<div class="bicols ${cls||''}"><div class="bcol"><span class="lt">FI</span><p class="narr">${esc(fi)}</p></div><div class="bcol"><span class="lt">EN</span><p class="narr be-n">${esc(en)}</p></div></div>`;
+const twoCol=(fi,en,cls)=>`<div class="bicols one ${cls||''}"><div class="bcol"><p class="narr">${esc(en)}</p></div></div>`;
 function deltaBi(d,share){
   if(!d)return'';const o=[];
-  if(share)o.push(`<span class="delta ${share>0?'up':'down'}">${share>0?'+':''}${share} 🪙 ${BI('kaikille','each')}</span>`);
-  if(d.v)o.push(`<span class="delta ${d.v>0?'up':'down'}">${d.v>0?'+':''}${fmtFi(d.v)} ${BI('tuuletinta','vents')}</span>`);
-  if(d.m)o.push(`<span class="delta ${d.m>0?'up':'down'}">${d.m>0?'+':''}${d.m} ${BI('mieliala','mood')}</span>`);
+  if(share)o.push(`<span class="delta ${share>0?'up':'down'}">${share>0?'+':''}${share} 🪙 each</span>`);
+  if(d.v)o.push(`<span class="delta ${d.v>0?'up':'down'}">${d.v>0?'+':''}${fmtFi(d.v)} sensors</span>`);
+  if(d.m)o.push(`<span class="delta ${d.m>0?'up':'down'}">${d.m>0?'+':''}${d.m} mood</span>`);
   return o.length?`<div class="deltas">${o.join('')}</div>`:'';
 }
-const FOCUS={scene1:28,scene2:46,scene3:50,scene4:32,scene5:65,scene6:28,scene7:72,scene8:42,scene9:32};
-const art=(name,cls)=>`<figure class="art ${cls||''}"><img src="/img/${name}.jpg?v=${S&&S.iv||''}" style="object-position:50% ${FOCUS[name]??45}%" alt="" onerror="this.closest('figure').hidden=true"></figure>`;
+const FOCUS={};
+const art=(name,cls)=>`<figure class="art ${cls||''}"><img src="/img/${name}.png?v=${S&&S.iv||''}" style="object-position:50% ${FOCUS[name]??50}%" alt="" onerror="this.closest('figure').hidden=true"></figure>`;
 function duelHtml(dc,avg,tier){
   const lo=Math.max(0,dc-9),max=dc+6,pct=v=>clamp((v-lo)/(max-lo)*100,0,100);
   const zones=[['severe',lo,dc-5],['fail',dc-5,dc-3],['partial',dc-3,dc],['success',dc,dc+2],['legendary',dc+2,max]];
@@ -224,7 +270,7 @@ function duelHtml(dc,avg,tier){
     <div class="vsx">vs</div>
     <div class="dn"><div class="eyebrow">${bki('dc')}</div><div class="n num">${dc}</div></div></div>
     <div class="track" role="img" aria-label="${esc(tf('groupAvg'))} ${has?avg:''}, ${esc(tf('dc'))} ${dc}">
-      ${zones.map(([k,a,b])=>`<div class="zone z-${k}${k===tier?' on':''}" data-k="${k}" style="left:${pct(a)}%;width:${pct(b)-pct(a)}%"><span>${esc(tf('tl_'+k))}<br>${esc(te('tl_'+k))}</span></div>`).join('')}
+      ${zones.map(([k,a,b])=>`<div class="zone z-${k}${k===tier?' on':''}" data-k="${k}" style="left:${pct(a)}%;width:${pct(b)-pct(a)}%"><span>${esc(tf('tl_'+k))}</span></div>`).join('')}
       <div class="dcline" style="left:${pct(dc)}%"></div>
       <div class="marker" id="dMarker" style="left:${has?pct(avg):0}%;opacity:${has?1:0}"><b class="num">${has?avg:''}</b></div>
     </div></div>`;
@@ -240,7 +286,7 @@ function setDuel(avg,dc){
 }
 function liveRolls(){
   const sc=SCENES[S.scene],o=sc.o[S.winner],rs=[];
-  (S.players||[]).forEach(p=>{if(p.r!=null)rs.push({k:'p:'+(p.id||p.n+'|'+p.c),n:p.n,c:p.c,r:p.r,st:p.st,cd:p.cd});});
+  (S.players||[]).forEach(p=>{if(p.r!=null)rs.push({k:'p:'+(p.id||p.n+'|'+p.c)+':'+p.r+':'+(p.lk||0),n:p.n,c:p.c,r:p.r,st:p.st,cd:p.cd,lk:p.lk||0,hp:p.hp,max:p.max});});
   (S.guild||[]).forEach((g,i)=>rs.push({k:'g:'+i,n:tf('guild'),c:null,r:g}));
   rs.forEach(x=>x.tot=rollTotal(x.r,x.c,o.tag));
   const avg=rs.length?Math.round(rs.reduce((a,x)=>a+x.tot,0)/rs.length*10)/10:null;
@@ -249,7 +295,7 @@ function liveRolls(){
 function dieHtml(x,tag,drop){
   const md=x.c&&x.r!==1?modOf(x.c,tag):0;
   return `<div class="die3${drop?' drop':''}${x.r===20?' crit':x.r===1?' fum':''}" data-k="${esc(x.k||'')}" style="--rot:${(Math.random()*36-18).toFixed(1)}deg">
-    <div class="dface"><span class="num">${x.r}</span>${md?`<em>${sgn(md)}</em>`:''}</div><div class="dname">${x.c?cls(x.c).ic+' ':'🎲 '}${esc(x.n)}${x.st>=2?' 🔥':x.cd>=2?' 🧊':''}</div></div>`;
+    <div class="dface"><span class="num">${x.r}</span>${md?`<em>${sgn(md)}</em>`:''}</div><div class="dname">${x.c?cls(x.c).ic+' ':'🎲 '}${esc(x.n)}${x.lk?' 🍀':''}${x.st>=2?' 🔥':x.cd>=2?' 🧊':''}</div></div>`;
 }
 function updateVote(){
   const tl=S.tally||[0,0,0],tot=tl.reduce((a,b)=>a+b,0),max=Math.max(...tl);
@@ -263,10 +309,42 @@ function updateVote(){
 function updateRoll(){
   const {rs,avg,dc,tag}=liveRolls();setDuel(avg,dc);
   const f=$('#diceField');
-  if(f){const have=new Set([...f.children].map(c=>c.dataset.k));
-    rs.forEach(x=>{if(have.has(x.k))return;f.insertAdjacentHTML('beforeend',dieHtml(x,tag,true));});}
-  const ps=S.players||[],el=$('#rCount');if(el)el.textContent=ps.filter(p=>p.r!=null).length+' / '+ps.length;
-  const ad=$('#allDone');if(ad)ad.hidden=!(ps.length&&ps.every(p=>p.r!=null));
+  if(f){const want=new Set(rs.map(x=>x.k));[...f.children].forEach(c=>{if(!want.has(c.dataset.k))c.remove();});
+    const have=new Set([...f.children].map(c=>c.dataset.k));
+    rs.forEach(x=>{if(have.has(x.k))return;f.insertAdjacentHTML('beforeend',dieHtml(x,tag,true));if(x.lk&&x.k!==lastLuckK){lastLuckK=x.k;music.sfx('sfx-luck');}});}
+  const ps=(S.players||[]).filter(p=>!p.out),el=$('#rCount');if(el)el.textContent=ps.filter(p=>p.r!=null).length+' / '+ps.length;
+  const ad=$('#allDone');if(ad)ad.hidden=!(ps.length&&ps.every(p=>p.rd));
+  const fz=$('#spirits');if(fz)fz.innerHTML=spiritsHtml();
+}
+let lastLuckK='';
+const spiritsHtml=()=>{const fz=(S.players||[]).filter(p=>p.out);return fz.length?`<div class="spirits"><span class="eyebrow">🧊 ${bki('spirits')}</span><div class="chips">${fz.map(p=>`<span class="chip frz"><span>${cls(p.c)?cls(p.c).ic:''}</span><span class="nm">${esc(p.n)}</span></span>`).join('')}</div><span class="muted">${bki('frozenVote')}</span></div>`:'';};
+/* ---- frostbite saves on the TV: one ice card per hero at risk ---- */
+let frostSeen=new Map(),frostSeenKey='';
+function frostCard(e){
+  const st=e.fell?'fell':e.hit?'hit':e.saved?'saved':e.wait?'wait':e.r!=null?'rolled':'pending';
+  const msg={fell:'🧊 '+tf('frozenN'),hit:'−1 ❤️',saved:'✨ '+tf('savedN'),wait:'🍀 …',rolled:'…',pending:'❄️ '+tf('frostWait')}[st];
+  return `<div class="fc ${st}" data-id="${esc(e.id)}"><div class="fcp">${portrait(e.c,'pf')}</div><div class="fcb"><div class="fcn">${cls(e.c)?cls(e.c).ic+' ':''}${esc(e.n)}</div>
+    <div class="fch">${hearts(e.hp,e.max)}</div><div class="fcs">${esc(msg)}${e.lk?` <span class="muted">🍀×${e.lk}</span>`:''}</div></div><div class="fcr num">${e.r!=null?e.r:'?'}</div></div>`;
+}
+function updateFrost(){
+  const F=S.frost;if(!F)return;const grid=$('#frostGrid');if(!grid)return;
+  const fk=S.runId+'|'+S.scene;const first=frostSeenKey!==fk;if(first){frostSeen=new Map();frostSeenKey=fk;}
+  F.list.forEach(e=>{
+    const sig=[e.r,e.done,e.wait,e.hit,e.fell,e.lk,e.hp].join(',');const prev=frostSeen.get(e.id);
+    let el=grid.querySelector(`[data-id="${CSS.escape(e.id)}"]`);
+    if(!el){grid.insertAdjacentHTML('beforeend',frostCard(e));el=grid.lastElementChild;}
+    else if(prev!==sig){el.outerHTML=frostCard(e);el=grid.querySelector(`[data-id="${CSS.escape(e.id)}"]`);if(el&&!first){el.classList.add('pop');}}
+    if(!first&&prev!=null&&prev!==sig){
+      const was=(prev||'').split(',');
+      if(e.done&&was[1]!=='true')music.sfx(e.fell?'sfx-frozen':e.hit?'sfx-hit':'sfx-saved');
+      else if(+e.lk>+(was[5]||0))music.sfx('sfx-luck');
+    }else if(!first&&prev==null&&e.done)music.sfx(e.fell?'sfx-frozen':e.hit?'sfx-hit':'sfx-saved');
+    frostSeen.set(e.id,sig);
+  });
+  const sv=F.list.filter(e=>e.saved).length,bt=F.list.filter(e=>e.hit&&!e.fell).length,fl=F.list.filter(e=>e.fell).length,dn=F.list.filter(e=>e.done).length;
+  const c=$('#frostCount');if(c)c.innerHTML=`<span class="num">${dn} / ${F.list.length}</span>`;
+  const sum=$('#frostSum');if(sum)sum.innerHTML=`<span class="delta up">✨ ${sv} ${bki('savedN')}</span><span class="delta down">❤️ ${bt} ${bki('bitN')}</span>${fl?`<span class="delta down frz">🧊 ${fl} ${bki('frozenN')}</span>`:''}`;
+  const ad=$('#allDone');if(ad)ad.hidden=!F.all;
 }
 function updateRescue(){
   const R=S.rescue,RL=S.roll;if(!R||!RL)return;
@@ -331,6 +409,7 @@ const music=(()=>{
     if(p==='lobby'||p==='rules')n='lobby';
     else if(p==='intro'||p==='vote'||p==='roll'||p==='result')n='scene'+(S.scene+1);
     else if(p==='rescue')n='rescue';
+    else if(p==='frost')n='frost';
     else if(p==='ending')n=S.ending?'end-'+S.ending.id:'';
     else if(p==='awards'||p==='story')n='awards';
     // result stinger only on a live transition (not when the TV page is reloaded mid-result)
@@ -339,7 +418,8 @@ const music=(()=>{
   }
   const unlock=()=>{if(unlocked)return;unlocked=true;if(cur)start(cur);};
   addEventListener('pointerdown',unlock,true);addEventListener('keydown',unlock,true);
-  return{sync,
+  function sfx(name){if(!unlocked||muted)return;try{const a=new Audio(src(name));a.volume=Math.min(1,vol*1.2);a.play().catch(()=>{});}catch(e){}}
+  return{sync,sfx,
     get muted(){return muted},get vol(){return vol},
     setVol(v){vol=Math.max(0,Math.min(1,+v||0));ls.set('vf_vol',vol);if(cur){clearInterval(fades.get(cur));cur.volume=target();}},
     toggle(){muted=!muted;ls.set('vf_mute',muted);if(cur){clearInterval(fades.get(cur));cur.volume=target();}return muted;}};
@@ -347,14 +427,14 @@ const music=(()=>{
 function renderHost(){
   $('#host').hidden=false;
   if(badKey||!hostKey){$('#hostBand').innerHTML='';$('#dmBar').innerHTML='';$('#hostStage').innerHTML=`<div class="err">${esc(tf('hostKeyBad'))}<br>${esc(te('hostKeyBad'))}</div>`;return;}
-  if(!S){$('#hostBand').innerHTML=`<div class="brand"><h1>${esc(tf('title'))}</h1><div class="sub">${esc(te('title'))}</div></div>`;$('#hostStage').innerHTML=`<div class="muted">${bki('waking')}</div>`;renderDm();return;}
+  if(!S){$('#hostBand').innerHTML=`<div class="brand"><h1>${esc(tf('title'))}</h1><div class="sub">VILPE USA · A Yuletide adventure</div></div>`;$('#hostStage').innerHTML=`<div class="muted">${bki('waking')}</div>`;renderDm();return;}
   setHeat(S.res.m);music.sync();
   const r=S.res;
-  $('#hostBand').innerHTML=`<div class="brand"><h1>${esc(tf('title'))}</h1><div class="sub">${esc(te('title'))} · VILPE</div></div>
+  $('#hostBand').innerHTML=`<div class="brand"><h1>${esc(tf('title'))}</h1><div class="sub">VILPE USA · A Yuletide adventure</div></div>
    <div class="score">
     <div class="meter"><span class="lbl">🪙 ${bki('coins')}</span><span class="val num" style="color:var(--gold)">${fmtFi(r.g)}</span></div>
-    <div class="meter"><span class="lbl">✨ ${bki('insp')}</span><span class="val num" style="color:#b9a4ff">${fmtFi(r.i||0)}</span></div>
-    <div class="meter"><span class="lbl">${bki('vents')}</span><span class="val num">${fmtFi(r.v)} <small class="muted" style="font-size:1rem">/ 10 000</small></span><div class="bar"><i style="width:${clamp(r.v/100,0,100)}%"></i></div></div>
+    <div class="meter"><span class="lbl">❤️ ${bki('standing')}</span><span class="val num" style="color:#ff8a9a">${(S.players||[]).filter(p=>!p.out).length} <small class="muted" style="font-size:1rem">/ ${(S.players||[]).length}</small></span></div>
+    <div class="meter"><span class="lbl">${bki('vents')}</span><span class="val num">${fmtFi(r.v)} <small class="muted" style="font-size:1rem">/ 10,000</small></span><div class="bar"><i style="width:${clamp(r.v/100,0,100)}%"></i></div></div>
     <div class="meter"><span class="lbl">${bki('mood')}</span><span class="val mval">${BI(tf(moodKey(r.m)),te(moodKey(r.m)))}</span><div class="bar mood"><i style="width:${r.m}%"></i></div></div>
    </div>`;
   const sc=SCENES[S.scene],ps=S.players||[],drum=drumming();
@@ -363,7 +443,7 @@ function renderHost(){
         <div class="chips"><span class="pill">${tagBi(o.tag)}</span>${modChips(o.tag)}</div></div>`;};
   const stage=$('#hostStage');
   const sig=[S.runId,S.phase,S.scene,S.winner,drum?'drum':''].join('|');
-  const live={vote:updateVote,roll:updateRoll,rescue:updateRescue}[S.phase];
+  const live={vote:updateVote,roll:updateRoll,rescue:updateRescue,frost:updateFrost}[S.phase];
   if((live||drum||S.phase==='awards'||S.phase==='story'||S.phase==='rules')&&stage.dataset.sig===sig){if(live)live();renderDm();return;}
   if(S.phase==='awards')awardsRecv=Date.now();
   let h='';
@@ -372,29 +452,29 @@ function renderHost(){
       h=`<div class="lobby3"><div style="display:grid;gap:10px;justify-items:start">
         <div class="qr">${qrData?`<img src="${qrData}" alt="QR code">`:''}</div>
         <b class="callout" style="font-size:1.6rem">${bks('scanJoin')}</b><span class="muted">${bki('joinUrl')}</span><span class="joinurl">${esc(location.host)}</span></div>
-        <div style="display:grid;gap:16px;min-width:0;align-content:start"><div class="eyebrow">VILPE · Halloween</div>
-        <div class="narr lobbytxt">${esc(tf('prologue'))}</div><div class="narr lobbytxt be-n">${esc(te('prologue'))}</div>
+        <div style="display:grid;gap:16px;min-width:0;align-content:start"><div class="eyebrow">VILPE USA · Yuletide</div>
+        <div class="narr lobbytxt">${esc(tf('prologue'))}</div>
         <div class="eyebrow">${bki('heroes')} · <span class="num">${ps.length}</span></div>
-        <div class="chips">${ps.length?ps.map(p=>`<span class="chip"><span>${cls(p.c).ic}</span><span class="nm">${esc(p.n)}</span></span>`).join(''):`<span class="muted">${bki('noHeroes')}</span>`}</div></div>
+        <div class="chips">${ps.length?ps.map(p=>`<span class="chip"><span>${cls(p.c).ic}</span><span class="nm">${esc(p.n)}</span><span class="hsm">${hearts(p.hp,p.max)}</span></span>`).join(''):`<span class="muted">${bki('noHeroes')}</span>`}</div></div>
         ${art('lobby','sq')}</div>`;
       break;
     case 'rules':
       h=`<div class="rulespage"><div class="rbanner"><div class="eyebrow">${BI('Ennen kuin seikkailu alkaa','Before the adventure begins')}</div><h2 class="stitle">${BS(RULES.title.fi,RULES.title.en)}</h2></div>
-        <div class="rgrid">${RULES.cards.map((c,i)=>`<div class="rcard2" style="--d:${(0.3+i*0.25).toFixed(2)}s"><div class="rch"><span class="ric">${c.ic}</span><span class="rct">${esc(c.fi.t)}<span> · ${esc(c.en.t)}</span></span></div>
-          <p class="rfi">${esc(c.fi.p)}</p><p class="ren">${esc(c.en.p)}</p></div>`).join('')}</div>
-        <div class="rstake">${esc(RULES.stake.fi)}<br><span>${esc(RULES.stake.en)}</span></div></div>`;break;
+        <div class="rgrid">${RULES.cards.map((c,i)=>`<div class="rcard2" style="--d:${(0.3+i*0.25).toFixed(2)}s"><div class="rch"><span class="ric">${c.ic}</span><span class="rct">${esc(c.en.t)}</span></div>
+          <p class="rfi">${esc(c.en.p)}</p></div>`).join('')}</div>
+        <div class="rstake">${esc(RULES.stake.en)}</div></div>`;break;
     case 'intro':
       h=`<div class="intro3"><div class="ihead">${head}</div>${twoCol(sc.fi.n,sc.en.n)}${art('scene'+(S.scene+1),'sq3')}</div>`;break;
     case 'vote':
       h=`<div class="stage"><div class="left">${head}<div class="callout">${bks('voteOnPhones')}</div>
-        <div class="bigcount"><span class="num" id="vCount"></span> <span>${bki('votesCast')}</span> <span class="timer js-timer"></span></div><div class="alldone" id="allDone" hidden>${bks('allVoted')}</div></div>
+        <div class="bigcount"><span class="num" id="vCount"></span> <span>${bki('votesCast')}</span> <span class="timer js-timer"></span></div><div class="alldone" id="allDone" hidden>${bks('allVoted')}</div>${spiritsHtml()}</div>
         <div class="right vrace">${art('scene'+(S.scene+1),'small')}${sc.o.map((o,i)=>`<div class="vrow vrow-l" data-i="${i}"><span class="vletter">${String.fromCharCode(65+i)}</span>
           <div class="vmid"><span class="vttl">${BS(o.fi.t,o.en.t)}</span><div class="vbar"><i style="width:0%"></i></div></div><span class="vcnt num">0</span></div>`).join('')}</div></div>`;break;
     case 'roll':
       h=`<div class="stage"><div class="left">${head}${chosen()}
         ${S.tie?`<div class="muted">${bki('tieBreak')}</div>`:''}
         <div class="callout">${bks('rollOnPhones')}</div>
-        <div class="bigcount"><span class="num" id="rCount"></span> <span>${bki('rolledN')}</span> <span class="timer js-timer"></span></div><div class="alldone" id="allDone" hidden>${bks('allRolled')}</div></div>
+        <div class="bigcount"><span class="num" id="rCount"></span> <span>${bki('rolledN')}</span> <span class="timer js-timer"></span></div><div class="alldone" id="allDone" hidden>${bks('allRolled')}</div><div id="spirits">${spiritsHtml()}</div></div>
         <div class="right">${duelHtml(sc.dc,null,null)}<div class="dicefield" id="diceField"></div></div></div>`;break;
     case 'rescue':{
       const RL=S.roll,R=S.rescue;
@@ -413,14 +493,24 @@ function renderHost(){
         h=`<div class="stage"><div class="left">${head}${chosen()}</div><div class="right">${duelHtml(oc.dc,null,null)}</div></div>`;break;
       }
       const fail=oc.tier==='fail'||oc.tier==='severe';
-      const chips=(S.lastRolls||[]).map(x=>`<span class="chip ${x.r===20?'c20':x.r===1?'c1':''}"><span>${x.c?cls(x.c).ic:'🎲'}</span><span class="nm">${esc(x.n||tf('guild'))}</span><span class="r num">${x.tot}</span></span>`).join('');
+      const risk=new Set(S.frost&&!S.frost.started?S.frost.list.map(e=>e.n):[]);
+      const chips=(S.lastRolls||[]).map(x=>`<span class="chip ${x.r===20?'c20':x.r===1?'c1':''}${risk.has(x.n)?' atrisk':''}"><span>${x.c?cls(x.c).ic:'🎲'}</span><span class="nm">${esc(x.n||tf('guild'))}</span><span class="r num">${x.tot}</span>${risk.has(x.n)?'<span>❄️</span>':''}</span>`).join('');
+      const fw=S.frost&&!S.frost.started&&S.frost.list.length?`<div class="frostwarn">❄️ <b>${S.frost.list.length}</b> ${S.frost.list.length===1?'hero rolled':'heroes rolled'} below the difficulty and must resist the frost: roll <b>${S.frost.need}+</b> on the d20!</div>`:'';
       h=`<div class="stage"><div class="left">${head}<div class="tier pop t-${oc.tier}">${BS(tf('tier_'+oc.tier),te('tier_'+oc.tier))}</div>${oc.rescued?`<div class="rescuedbadge">🛟 ${bki('rescuedNote')} +${oc.pts} · ${esc(String(oc.avg0))} → ${esc(String(oc.avg))}</div>`:''}${oc.tier==='severe'?`<div class="pnote">${bks('severeNote')}</div>`:oc.tier==='partial'?`<div class="pnote">${bks('partialNote')}</div>`:''}
-        ${twoCol(fail?o.fi.l:o.fi.w,fail?o.en.l:o.en.w,'res')}<div class="bigdeltas">${deltaBi(oc.delta,oc.share)}</div></div>
+        ${twoCol(fail?o.fi.l:o.fi.w,fail?o.en.l:o.en.w,'res')}<div class="bigdeltas">${deltaBi(oc.delta,oc.share)}</div>${fw}</div>
         <div class="right">${duel(oc)}
         <div class="feats">${oc.best?`<div class="feat hero-feat"><span class="eyebrow">${bki('sceneHero')}</span><span class="fw">${esc(oc.best.n)}</span><span class="fs num">${oc.best.t}</span></div>`:''}
         ${oc.crit.length?`<div class="feat"><span class="eyebrow">${bki('crits')}</span><div class="chips">${oc.crit.map(n=>`<span class="chip c20">${esc(n)}</span>`).join('')}</div></div>`:''}
         ${oc.fum.length?`<div class="feat"><span class="eyebrow">${bki('fumbles')}</span><div class="chips">${oc.fum.map(n=>`<span class="chip c1">${esc(n)}</span>`).join('')}</div></div>`:''}</div>
         <div class="chips">${chips}</div></div></div>`;break;}
+    case 'frost':{
+      const F=S.frost||{list:[],need:0};
+      h=`<div class="stage frost"><div class="left">${head}<div class="callout ftitle">❄️ ${esc(tf('frostTitle'))}</div><div class="rsub">${bks('frostSub')}</div>
+        ${F.tier==='severe'?`<div class="pnote">${bks('frostSevere')}</div>`:''}
+        <div class="fneed">${esc(tf('frostNeed').replace('{n}',F.need))}</div>
+        <div class="bigcount"><span id="frostCount"></span> <span>${bki('savesRolled')}</span> <span class="timer js-timer"></span></div>
+        <div class="deltas" id="frostSum"></div><div class="alldone" id="allDone" hidden>${bks('frostAll')}</div></div>
+        <div class="right"><div class="frostgrid" id="frostGrid"></div></div></div>`;break;}
     case 'ending':{
       const e=ENDINGS[S.ending.id];
       h=`<div class="intro3 ending"><div class="ihead"><div class="eyebrow">${bki('theEnd')}</div>
@@ -433,15 +523,15 @@ function renderHost(){
       const card=(x,i)=>{const sc=SCENES[x.s],o=sc.o[x.w];return `<div class="schap" style="--d:${(0.4+i*0.35).toFixed(2)}s">
         ${art('scene'+(x.s+1),'sthumb')}
         <div class="sctx"><span class="eyebrow">${BI(tf('scene')+' '+(x.s+1),te('scene')+' '+(x.s+1))}</span>
-          <b class="sct">${esc(sc.fi.t)}</b><span class="sce">${esc(sc.en.t)}</span>
+          <b class="sct">${esc(sc.en.t)}</b>
           <span class="scp">»${esc(o.fi.t)}«</span>
-          <span class="scb"><span class="tierb sm t-${x.tier}">${esc(tf('tl_'+x.tier))}</span>${x.hero?`<span class="chip c20">⭐ <span class="nm">${esc(x.hero.n)}</span><span class="r num">${x.hero.t}</span></span>`:''}${x.rescued?`<span class="chip">🛟 +${x.pts}</span>`:''}${(x.crit||[]).length?`<span class="chip">🎲20 ×${x.crit.length}</span>`:''}</span></div></div>`;};
+          <span class="scb"><span class="tierb sm t-${x.tier}">${esc(tf('tl_'+x.tier))}</span>${x.hero?`<span class="chip c20">⭐ <span class="nm">${esc(x.hero.n)}</span><span class="r num">${x.hero.t}</span></span>`:''}${x.rescued?`<span class="chip">🛟 +${x.pts}</span>`:''}${(x.crit||[]).length?`<span class="chip">🎲20 ×${x.crit.length}</span>`:''}${(x.fell||[]).length?`<span class="chip frz">🧊 ${esc(x.fell.join(', '))}</span>`:(x.bit||[]).length?`<span class="chip">❄️ ×${x.bit.length}</span>`:''}</span></div></div>`;};
       const fi=STORYFIN.fi,en=STORYFIN.en;
       h=`<div class="storypage"><div class="sbanner">${art('ending-'+S.ending.id,'sendimg')}
           <div class="sbtx"><span class="eyebrow">${BI('Killan tarina','The Tale of the Guild')}</span>
           <h2 class="stitle" style="color:var(--gold)">${BS(e.fi.t,e.en.t)}</h2>
           <div class="sbadges">${mvp?`<span class="chip c20">👑 ${cls(mvp.c)?cls(mvp.c).ic+' ':''}<span class="nm">${esc(mvp.n)}</span></span>`:''}<span class="chip">🧑‍🤝‍🧑 ${(S.stats||[]).length}</span><span class="chip">🎲20 ×${c20}</span><span class="chip">🛟 ×${resc}</span></div>
-          <p class="sfin">${esc(fi)}<br><span>${esc(en)}</span></p></div></div>
+          <p class="sfin">${esc(en)}</p></div></div>
         <div class="sgrid">${log.map(card).join('')}</div></div>`;
       break;}
     case 'awards':{
@@ -458,9 +548,9 @@ function renderHost(){
         ${mvp?`<div class="mvpb" style="--d0:${(mvpAt-2.6-elapsed).toFixed(2)}s;--d:${(mvpAt-elapsed).toFixed(2)}s"><div class="mvpq">👑 ${bks('mvpSuspense')}</div>
           <div class="mvpf"><span class="mvpcrown">👑</span><div class="awtx"><span class="t">${bki('aw_mvp')}</span><span class="w">${mvp.c&&cls(mvp.c)?cls(mvp.c).ic+' ':''}${esc(mvp.n)}</span><span class="ax">${awVal(mvp)}</span></div></div></div>`:''}</div>
         <aside class="awstats"><div class="eyebrow">${bki('statsTitle')}</div>
-          <div class="strow sthead"><span>#</span><span></span><span>🎯</span><span>🎲</span><span>🪙</span><span>✨</span><span>🔥</span></div>
-          <div class="strows">${st.map((p,i)=>`<div class="strow" style="--w:${Math.round(p.pts/max*100)}%"><span class="num">${i+1}</span><span class="sn">${cls(p.c)?cls(p.c).ic:''} ${esc(p.n)}</span><span class="num stp">${p.pts}</span><span class="num">${p.avg}</span><span class="num">${p.co}</span><span class="num">${p.in}</span><span class="num">${p.st}</span></div>`).join('')}</div>
-          <div class="stlegend">🎯 ${BI('pisteet','points')} · 🎲 ${BI('d20 keskiarvo','avg d20')} · 🔥 ${BI('pisin osumaputki','best streak')}</div>
+          <div class="strow sthead"><span>#</span><span></span><span>🎯</span><span>🎲</span><span>🪙</span><span>❤️</span><span>🔥</span></div>
+          <div class="strows">${st.map((p,i)=>`<div class="strow" style="--w:${Math.round(p.pts/max*100)}%"><span class="num">${i+1}</span><span class="sn">${cls(p.c)?cls(p.c).ic:''} ${esc(p.n)}</span><span class="num stp">${p.pts}</span><span class="num">${p.avg}</span><span class="num">${p.co}</span><span class="num">${p.out?'🧊':p.hp+'/'+p.max}</span><span class="num">${p.st}</span></div>`).join('')}</div>
+          <div class="stlegend">🎯 points · 🎲 avg d20 · ❤️ hit points left · 🔥 best streak</div>
         </aside></div>`;break;}
   }
   const fadeSig=S.phase+S.scene+(drum?'d':'');
@@ -474,8 +564,8 @@ function renderHost(){
 const storyInfo=()=>({seed:S.runId,players:(S.stats||[]).length,ending:S.ending&&S.ending.id,vents:S.res.v,mood:S.res.m,mvp:((S.awards||[]).find(a=>a.k==='mvp')||{}).n});
 const STORY_PRO=9,STORY_CH=14;
 function storySlide(n){const el=(S.storyMs||0)/1000+(Date.now()-storyRecv)/1000;const auto=el<STORY_PRO?0:1+Math.floor((el-STORY_PRO)/STORY_CH);return clamp(auto+storyOff,0,n-1);}
-const STORYFIN={fi:'Tärkeintä ei koskaan ollut määränpää, vaan matka – ja tarinat, joita siitä kerrotaan vielä ensi Halloweenina.',en:'It was never about the destination. It was about the journey, and the stories that will still be told next Halloween.'};
-const AWI={snack:'🍗',fumble:'🤦',cold:'🧊',rebel:'🏴',gen:'🛟',insp:'✨',rich:'🪙',streak:'🔥',luck:'🍀',mvp:'👑'};
+const STORYFIN={fi:'It was never about the destination. It was about the journey, and the stories that will still be told next Yule.',en:'It was never about the destination. It was about the journey, and the stories that will still be told next Yule.'};
+const AWI={snack:'⛄',fumble:'🤦',cold:'🧊',rebel:'🏴',gen:'🛟',insp:'✨',rich:'🪙',streak:'🔥',luck:'🍀',tough:'🧣',mvp:'👑'};
 let awardsRecv=Date.now();
 function awVal(a){const x=a.x;switch(a.k){
   case 'mvp':case 'snack':return `${x} ${BI(tf('av_pts'),te('av_pts'))}`;
@@ -485,20 +575,22 @@ function awVal(a){const x=a.x;switch(a.k){
   case 'streak':return `${x} ${BI(tf('av_st'),te('av_st'))}`;
   case 'rebel':return `${x} ${BI(tf('av_rb'),te('av_rb'))}`;
   case 'gen':return `${x} ${BI(tf('av_gv'),te('av_gv'))}`;
+  case 'tough':return `${x} ${BI(tf('av_sv'),te('av_sv'))}`;
   case 'rich':return `${x} 🪙`;case 'insp':return `${x} ✨`;}return '';}
 let dmSig='';
 function renderDm(){
   const bar=$('#dmBar');if(!S){dmSig='';bar.innerHTML=`<span class="tag">DM</span><span class="conn off">● ${esc(tf('reconnecting'))}</span>`;return;}
   const connTxt=`● ${connected?tf('live'):tf('reconnecting')} · ${(S.players||[]).length} ${tf('onlineN')}`;
-  const sig=[S.runId,S.phase,S.scene,armReset?1:0,drumming()?1:0].join('|');
+  const sig=[S.runId,S.phase,S.scene,armReset?1:0,drumming()?1:0,S.frost?(S.frost.all?1:0)+':'+(S.frost.started?1:0)+':'+S.frost.list.length:'-'].join('|');
   if(sig===dmSig){const c=$('#dmConn');if(c){c.className='conn '+(connected?'on':'off');c.textContent=connTxt;}return;}
   dmSig=sig;
-  const labels={lobby:'showRules',rules:'begin',intro:'openVote',vote:'closeVote',roll:'reveal',rescue:'endRescue',result:S.scene<SCENES.length-1?'next':'finale',ending:'showAwards',awards:'showStory',story:'newGame'};
+  const nx=S.scene<SCENES.length-1?'next':'finale';
+  const labels={lobby:'showRules',rules:'begin',intro:'openVote',vote:'closeVote',roll:'reveal',rescue:'endRescue',result:S.frost&&!S.frost.started&&S.frost.list.length?'toFrost':nx,frost:S.frost&&!S.frost.all?'settleFrost':nx,ending:'showAwards',awards:'showStory',story:'newGame'};
   let mid='';
   if(false){}
   else if(S.phase==='roll')mid=`<button class="btn ghost small" id="dmGuild" type="button">🎲 ${esc(tf('guildDie'))}</button>`;
   bar.innerHTML=`<span class="tag">DM</span><span id="dmConn" class="conn ${connected?'on':'off'}">${esc(connTxt)}</span>${mid}<span class="grow"></span>
-    <span class="dmmusic"><button class="btn ghost small" id="dmMute" type="button" title="Musiikki · Music">${music.muted?'🔇':'🔊'}</button><input id="dmVol" type="range" min="0" max="1" step="0.05" value="${music.vol}" aria-label="Äänenvoimakkuus · Volume"></span>
+    <span class="dmmusic"><button class="btn ghost small" id="dmMute" type="button" title="Music">${music.muted?'🔇':'🔊'}</button><input id="dmVol" type="range" min="0" max="1" step="0.05" value="${music.vol}" aria-label="Volume"></span>
     <button class="btn ghost small" id="dmFs" type="button">${esc(tf('fullscreen'))}</button>
     ${S.phase!=='lobby'&&S.phase!=='awards'&&S.phase!=='story'?`<button class="btn ghost small" id="dmReset" type="button">${esc(armReset?tf('sure'):tf('newGame'))}</button>`:''}
     <button class="btn" id="dmNext" type="button"${drumming()?' disabled':''}>${esc(tf(labels[S.phase]))}</button>`;
@@ -511,9 +603,9 @@ function renderDm(){
 }
 
 
-/* ---------------- atmosphere: embers + glow driven by the dragon's mood ---------------- */
-let heat=0.5,heatShown=0.5,emberCv=null,emberCtx=null,embersArr=[];
-function setHeat(m){heat=Math.pow(clamp((100-m)/100,0,1),1.15);}
+/* ---------------- atmosphere: snowfall that turns into a blizzard as the Frost King's mood drops ---------------- */
+let heat=0.5,heatShown=0.5,emberCv=null,emberCtx=null,flakes=[];
+function setHeat(m){heat=Math.pow(clamp((100-m)/100,0,1),1.1);}
 function initEmbers(){
   emberCv=document.createElement('canvas');emberCv.id='embers';emberCv.setAttribute('aria-hidden','true');
   const g1=document.createElement('div');g1.className='glow glow-top';const g2=document.createElement('div');g2.className='glow glow-floor';
@@ -521,32 +613,25 @@ function initEmbers(){
   emberCtx=emberCv.getContext('2d');
   const size=()=>{const d=Math.min(2,window.devicePixelRatio||1);emberCv.width=innerWidth*d;emberCv.height=innerHeight*d;emberCv.style.width=innerWidth+'px';emberCv.style.height=innerHeight+'px';emberCtx.setTransform(d,0,0,d,0,0);};
   size();addEventListener('resize',size);
-  const spawn=(anyY)=>({x:Math.random()*innerWidth,y:anyY?Math.random()*innerHeight:innerHeight+10,
-    vy:-(0.25+Math.random()*0.9),vx:(Math.random()-.5)*0.3,r:0.8+Math.random()*2.4,ph:Math.random()*6.28,life:1,
-    hue:Math.random()});
+  const spawn=anyY=>({x:Math.random()*(innerWidth+200)-100,y:anyY?Math.random()*innerHeight:-10,r:0.8+Math.random()*2.6,vy:0.35+Math.random()*0.9,ph:Math.random()*6.28,sw:0.3+Math.random()*0.8});
   let last=performance.now();
   const tick=now=>{
     const dt=Math.min(50,now-last)/16.7;last=now;
-    heatShown+=(heat-heatShown)*0.02*dt;
-    const hs=heatShown;
+    heatShown+=(heat-heatShown)*0.02*dt;const hs=heatShown;
     document.documentElement.style.setProperty('--heat',hs.toFixed(3));
-    const target=Math.round((reduceMotion?0.25:1)*(12+190*hs));
-    const prime=embersArr.length===0;
-    while(embersArr.length<target)embersArr.push(spawn(prime));
-    if(embersArr.length>target)embersArr.length=Math.max(target,embersArr.length-2);
-    const c=emberCtx;c.clearRect(0,0,innerWidth,innerHeight);c.globalCompositeOperation='lighter';
-    const speed=(reduceMotion?0.35:1)*(0.7+hs*1.3);
-    for(let i=0;i<embersArr.length;i++){
-      const e=embersArr[i];
-      e.ph+=0.03*dt;e.x+=(e.vx+Math.sin(e.ph)*0.35)*dt*speed;e.y+=e.vy*dt*speed;
-      const fade=clamp(e.y/innerHeight,0,1);
-      if(e.y<-10){embersArr[i]=spawn(false);continue;}
-      const flick=0.55+0.45*Math.sin(e.ph*3.1);
-      const a=(0.25+0.65*fade)*flick;
-      // colour: amber when calm, angrier red as heat rises
-      const r=255,gr=Math.round(170-110*hs*e.hue-40*e.hue),b=Math.round(60-50*hs);
-      c.fillStyle=`rgba(${r},${gr},${b},${(a*0.18).toFixed(3)})`;c.beginPath();c.arc(e.x,e.y,e.r*4,0,6.283);c.fill();
-      c.fillStyle=`rgba(${r},${Math.min(230,gr+50)},${b+40},${a.toFixed(3)})`;c.beginPath();c.arc(e.x,e.y,e.r,0,6.283);c.fill();
+    const target=Math.round((reduceMotion?0.3:1)*(40+260*hs));
+    const prime=flakes.length===0;
+    while(flakes.length<target)flakes.push(spawn(prime));
+    if(flakes.length>target)flakes.length=Math.max(target,flakes.length-2);
+    const c=emberCtx;c.clearRect(0,0,innerWidth,innerHeight);
+    const speed=(reduceMotion?0.4:1)*(0.6+hs*2.2),wind=(reduceMotion?0.3:1)*(0.2+hs*3.2);
+    for(let i=0;i<flakes.length;i++){
+      const f=flakes[i];f.ph+=0.02*dt;
+      f.y+=f.vy*dt*speed*(0.6+f.r/3);f.x+=(Math.sin(f.ph)*f.sw*0.6+wind*(0.4+f.r/4))*dt;
+      if(f.y>innerHeight+10||f.x>innerWidth+60){flakes[i]=spawn(false);continue;}
+      const a=0.35+0.5*(f.r/3.4);
+      c.fillStyle=`rgba(230,242,255,${(a*0.16).toFixed(3)})`;c.beginPath();c.arc(f.x,f.y,f.r*2.6,0,6.283);c.fill();
+      c.fillStyle=`rgba(245,250,255,${a.toFixed(3)})`;c.beginPath();c.arc(f.x,f.y,f.r,0,6.283);c.fill();
     }
     requestAnimationFrame(tick);
   };
