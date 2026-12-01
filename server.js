@@ -479,12 +479,12 @@ const server = http.createServer(async (req, res) => {
       fs.createReadStream(f).pipe(res);
     });
   }
-  const im = req.method === 'GET' && /^\/img\/([a-z0-9-]+)\.(jpg|png|webp)$/.exec(route);
+  const im = req.method === 'GET' && /^\/img\/([a-z0-9-]+)\.(jpg|png|webp|gif)$/.exec(route);
   if (im) {
     const f = path.join(PUB, 'img', im[1] + '.' + im[2]);
     return fs.stat(f, (err, st) => {
       if (err || !st.isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
-      res.writeHead(200, { 'Content-Type': { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[im[2]], 'Cache-Control': 'public, max-age=3600', 'Content-Length': st.size });
+      res.writeHead(200, { 'Content-Type': { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' }[im[2]], 'Cache-Control': 'public, max-age=3600', 'Content-Length': st.size });
       fs.createReadStream(f).pipe(res);
     });
   }

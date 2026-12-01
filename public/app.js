@@ -348,6 +348,9 @@ function deltaBi(d,share){
 }
 const FOCUS={};
 const art=(name,cls)=>`<figure class="art ${cls||''}"><img src="/img/${name}.png?v=${S&&S.iv||''}" style="object-position:50% ${FOCUS[name]??50}%" alt="" onerror="this.closest('figure').hidden=true"></figure>`;
+// animated ending pictures: show the still at once, swap in the looping animation when it has loaded
+const artAnim=(name,cls)=>`<figure class="art ${cls||''}"><img src="/img/${name}.png?v=${S&&S.iv||''}" data-anim="/img/${name}-anim.gif?v=${S&&S.iv||''}" style="object-position:50% ${FOCUS[name]??50}%" alt="" onerror="this.closest('figure').hidden=true"></figure>`;
+function startAnims(root){(root||document).querySelectorAll('img[data-anim]').forEach(img=>{const src=img.dataset.anim;img.removeAttribute('data-anim');const g=new Image();g.onload=()=>{if(img.isConnected)img.src=src;};g.src=src;});}
 function duelHtml(dc,avg,tier){
   const lo=Math.max(0,dc-9),max=dc+6,pct=v=>clamp((v-lo)/(max-lo)*100,0,100);
   const zones=[['severe',lo,dc-5],['fail',dc-5,dc-3],['partial',dc-3,dc],['success',dc,dc+2],['legendary',dc+2,max]];
@@ -652,7 +655,7 @@ function renderHost(){
       h=`<div class="intro3 ending"><div class="ihead"><div class="eyebrow">${bki('theEnd')}</div>
         <h2 class="stitle" style="color:var(--gold)">${BS(e.fi.t,e.en.t)}</h2>
         <div class="deltas"><span class="delta ${S.ending.v>=10000?'up':'down'}">${fmtFi(S.res.v)} / 10 000 ${BI('tuuletinta','vents')}</span><span class="delta">${bki('mood')}: ${BI(tf(moodKey(S.res.m)),te(moodKey(S.res.m)))}</span></div></div>
-        ${twoCol(e.fi.n,e.en.n,'end')}${art('ending-'+S.ending.id,'sq3')}</div>`;break;}
+        ${twoCol(e.fi.n,e.en.n,'end')}${artAnim('ending-'+S.ending.id,'sq3')}</div>`;break;}
     case 'story':{
       const log=S.log||[],e=ENDINGS[S.ending.id],mvp=((S.awards||[]).find(a=>a.k==='mvp'))||null;
       const c20=log.reduce((a,x)=>a+(x.crit||[]).length,0),resc=log.filter(x=>x.rescued).length;
@@ -693,6 +696,7 @@ function renderHost(){
   if(stage.dataset.fade!==fadeSig){stage.classList.remove('fade-in');void stage.offsetWidth;stage.classList.add('fade-in');}
   stage.dataset.fade=fadeSig;stage.dataset.sig=sig;
   stage.innerHTML=h;
+  startAnims(stage);
   if(live)live();
   renderDm();
   if(S.phase==='rules')fitRules(true);
