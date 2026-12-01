@@ -1,6 +1,6 @@
 (function(){
 const {RULES,CLASSES,TAGS,SCENES,ENDINGS,T,cls,d20,rollTotal,tierOf,modOf,TIERS,storyOf,frostNeed,REACT,
-  ITEMS,SUBS,FEATS,LEGEND,LEVELS,levelOf,fxOf,priceOf,bonusOf,taskTotal,isCrit,START_GOLD,RESCUE_COST,REVIVE_HP,frostDmg,itemOf,subOf,featOf}=window.GAME;
+  ITEMS,SUBS,FEATS,LEGEND,LEVELS,levelOf,fxOf,priceOf,bonusOf,taskTotal,isCrit,START_GOLD,RESCUE_COST,REVIVE_HP,frostDmg,itemOf,subOf,featOf,HIRE_MIN,HIRE_MOD}=window.GAME;
 // English-only edition: mirror every text as .fi so the (formerly bilingual) TV helpers keep working
 SCENES.forEach(sc=>{sc.fi=sc.en;sc.o.forEach(o=>o.fi=o.en);});Object.values(ENDINGS).forEach(e=>e.fi=e.en);Object.values(TAGS).forEach(x=>x.fi=x.en);
 CLASSES.forEach(c=>c.fi=c.en);RULES.title.fi=RULES.title.en;RULES.quest.fi=RULES.quest.en;RULES.stake.fi=RULES.stake.en;RULES.cards.forEach(c=>c.fi=c.en);
@@ -23,12 +23,17 @@ const langSw=()=>'';
 const hearts=(hp,max,sh)=>{let h='';for(let i=0;i<max;i++)h+=i<hp?'❤️':'🤍';for(let i=0;i<(sh||0);i++)h+='💙';return `<span class="hearts" aria-label="${hp} of ${max} hit points${sh?' and '+sh+' shield':''}">${h}</span>`;};
 const ico=(name,c)=>`<img class="ico ${c||''}" src="/img/${name}.png?v=${S&&S.iv||''}" alt="" onerror="this.remove()">`;
 const legOf=id=>Object.values(LEGEND).find(x=>x.id===id);
+// the Frost King's bar: +1 after a legendary result, -1 after a failure or a collapse
+const barHtml=()=>!S||!S.bar?'':S.bar>0?`<div class="barnote up">👑 After your triumph the Frost King raises the bar: difficulty +${S.bar}</div>`:`<div class="barnote down">👑 After that failure the Frost King lowers his guard: difficulty ${S.bar}</div>`;
 const nextLv=lvl=>lvl>=LEVELS.length?null:LEVELS[lvl];
 // client mirror of the server's store rules: why this hero can't buy an item right now ('' = can buy)
-function cantBuy(me,it){const F=fxOf(me);if(me.coins<priceOf(it,F))return'gold';
-  if(it.use==='hp'){if(me.out)return'frozen';if(me.hp>=me.max)return'full';if(!me.potOk)return'once';return'';}
-  if(it.use==='luck')return me.luck>=me.maxLuck?(me.maxLuck?'full':'noluck'):'';
-  if(it.use==='hero')return me.hero?'have':'';if(it.use==='shield')return me.shield?'have':'';return(me.inv||[]).includes(it.id)?'owned':'';}
+const priceNow=(me,it)=>priceOf(it,fxOf(me),(me.buys||{})[it.id]);
+function cantBuy(me,it){
+  if(it.use==='hp'){if(me.out)return'frozen';if(me.hp>=me.max)return'full';if(!me.potOk)return'once';}
+  else if(it.use==='luck'){if(me.luck>=me.maxLuck)return me.maxLuck?'full':'noluck';}
+  else if(it.use==='hero'){if(me.hero)return'have';}else if(it.use==='shield'){if(me.shield)return'have';}
+  else if((me.inv||[]).includes(it.id))return'owned';
+  return me.coins<priceNow(me,it)?'gold':'';}
 const WHY={gold:'Not enough gold',full:'Already full',once:'One per visit',have:'Got one',owned:'✓ Owned',frozen:'Frozen',noluck:'No Yule Luck to refill'};
 const sfxP=name=>{try{const a=new Audio('/audio/'+name+'.mp3?v='+((S&&S.iv)||''));a.volume=.7;a.play().catch(()=>{});}catch(e){}};
 const luckPips=n=>n>0?`<span class="luckp" aria-label="${n} Yule Luck">${'🍀'.repeat(n)}</span>`:'';
@@ -82,7 +87,7 @@ setInterval(()=>{
 
 /* ---------------- player ---------------- */
 let pickClass=null,pickAv=null,rolling=false,pDrumUntil=0,lastLvlKey='',lastDiaKey='';
-const structKey=d=>[d.runId,d.phase,d.scene,d.winner,d.me?[d.me.n,d.me.c,d.me.v,d.me.r??'',d.me.coins,d.me.insp,d.me.done?1:0,d.me.st,d.me.cd,d.me.hp,d.me.luck,d.me.out?1:0,d.me.rd?1:0,d.me.rlk,JSON.stringify(d.me.frost||null),d.me.xp,d.me.lvl,d.me.dia,(d.me.inv||[]).join(':'),d.me.sub,d.me.feat,(d.me.pend||[]).join(':'),d.me.hero,d.me.shield,d.me.ward,d.me.potOk?1:0,(d.me.fz||[]).map(x=>x.id).join(':'),d.me.maxLuck,d.me.eagle].join(','):'-',d.awards?1:0,d.rescue&&d.rescue.need===0?1:0].join('|');
+const structKey=d=>[d.runId,d.phase,d.scene,d.winner,d.me?[d.me.n,d.me.c,d.me.v,d.me.r??'',d.me.coins,d.me.insp,d.me.done?1:0,d.me.st,d.me.cd,d.me.hp,d.me.luck,d.me.out?1:0,d.me.rd?1:0,d.me.rlk,JSON.stringify(d.me.frost||null),d.me.xp,d.me.lvl,d.me.dia,(d.me.inv||[]).join(':'),d.me.sub,d.me.feat,(d.me.pend||[]).join(':'),d.me.hero,d.me.shield,d.me.ward,d.me.potOk?1:0,(d.me.fz||[]).map(x=>x.id).join(':'),d.me.maxLuck,d.me.eagle,JSON.stringify(d.me.buys||{}),d.dc].join(','):'-',d.awards?1:0,d.rescue&&d.rescue.need===0?1:0].join('|');
 function updatePlayerLive(){const pc=document.getElementById('pcount');if(pc&&S)pc.textContent=(S.count||0)+' '+t('onlineN');const el=document.getElementById('pconn');if(el){el.className='conn '+(connected?'on':'off');el.textContent='● '+(connected?t('live'):t('reconnecting'));}
   const rn=document.getElementById('prNeed');if(rn&&S&&S.rescue){rn.innerHTML=S.rescue.need>0?`${esc(t('rescueNeed'))}: <b class="num">${S.rescue.need}</b> ${S.rescue.need===1?'point':esc(t('rescuePts'))}`:`<b class="t-success">${esc(t('rescued'))}</b>`;}}
 function lvHtml(me){const nx=nextLv(me.lvl),pv=LEVELS[me.lvl-1]||0,pc=nx?clamp((me.xp-pv)/(nx-pv)*100,0,100):100;
@@ -111,9 +116,9 @@ function reviveHtml(me){
 }
 function storeHtml(me,head){
   const F=fxOf(me);
-  const row=it=>{const why=cantBuy(me,it),pr=priceOf(it,F),disc=pr<it.price;
-    return `<div class="item${why==='owned'?' owned':''}">${ico('item-'+it.id)}<div class="itx"><b>${esc(it.en)}</b><small>${esc(it.d)}</small></div>
-      ${why==='owned'?`<span class="owned">✓ Owned</span>`:`<button type="button" class="btn buy" data-buy="${it.id}"${why?' disabled':''}>🪙 ${disc?`<s>${it.price}</s> `:''}${pr}${why&&why!=='gold'?`<small>${esc(WHY[why])}</small>`:''}</button>`}</div>`;};
+  const row=it=>{const why=cantBuy(me,it),pr=priceNow(me,it),base=it.price+(it.step||0)*((me.buys||{})[it.id]||0),disc=pr<base;
+    return `<div class="item${why==='owned'?' owned':''}">${ico('item-'+it.id)}<div class="itx"><b>${esc(it.en)}</b><small>${esc(it.d)}</small>${it.step?`<small class="rise">Price +${it.step} 🪙 each time you buy one</small>`:''}</div>
+      ${why==='owned'?`<span class="owned">✓ Owned</span>`:`<button type="button" class="btn buy" data-buy="${it.id}"${why?' disabled':''}>🪙 ${disc?`<s>${base}</s> `:''}${pr}${why&&why!=='gold'?`<small>${esc(WHY[why])}</small>`:''}</button>`}</div>`;};
   return `<div class="card store">${head}<figure class="storeart"><img src="/img/store.png?v=${S.iv||''}" alt="The Yule Market"></figure>
     <div class="shead"><div><h2>🛒 The Yule Market</h2><small class="muted">Open while the DM tells the tale. It closes when voting starts.</small></div><div class="purse">🪙 <b class="num">${me.coins}</b></div></div>
     ${me.out?`<div class="frznote">🧊 You're frozen: you can still shop for later, but you can't drink potions until someone thaws you.</div>`:''}
@@ -235,10 +240,10 @@ function playerBody(me,my){
         const gb=bonusOf(fxOf(me,me.eagle?{all:1}:null),me.c,o.tag);
         inner=`<div class="rollbig"><b>${esc(t('rollNow'))}</b>${me.hero?`<div class="herob">${ico('item-heroism')} Potion of Heroism: +3 on this roll</div>`:''}<button type="button" class="die" id="prollbtn" aria-label="${esc(t('tapRoll'))}">20</button><span class="muted">${esc(t('tapRoll'))}${gb?` · gear and powers ${sgn(gb)}`:''}</span><span class="timer num js-timer"></span></div>`;
       }else{
-        const b=modOf(me.c,o.tag),gb=bonusOf(fxOf(me,me.eagle?{all:1}:null),me.c,o.tag),tot=me.rt!=null?me.rt:rollTotal(me.r,me.c,o.tag),below=tot<sc.dc,crit=me.rcrit;
+        const dc=S.dc||sc.dc,b=modOf(me.c,o.tag),gb=bonusOf(fxOf(me,me.eagle?{all:1}:null),me.c,o.tag),tot=me.rt!=null?me.rt:rollTotal(me.r,me.c,o.tag),below=tot<dc,crit=me.rcrit;
         const part=(n,lbl)=>n?` ${n>0?'+':'−'} ${Math.abs(n)}${lbl?` <small>(${lbl})</small>`:''}`:'';
         inner=`<div class="rollbig"><span class="muted">${esc(t('rolled'))}${me.rlk?` · 🍀×${me.rlk}`:''}</span><div class="die ${crit?'crit':me.r===1?'fum':''}">${me.r}</div>
-         <div class="mathline num">${me.r===1?'1 → 0':`${me.r}${part(b,esc(tagLabel(o.tag)))}${part(gb,'gear')}${part(me.rhb,'heroism')}${crit?' + 5':''} = ${tot}`} <span class="muted">${esc(t('vsDc'))} ${sc.dc}</span></div>
+         <div class="mathline num">${me.r===1?'1 → 0':`${me.r}${part(b,esc(tagLabel(o.tag)))}${part(gb,'gear')}${part(me.rhb,'heroism')}${crit?' + 5':''} = ${tot}`} <span class="muted">${esc(t('vsDc'))} ${dc}</span></div>
          ${crit?`<b class="t-legendary">${me.r===20?esc(t('nat20')):'CRITICAL 19! Shadowblade strikes!'}</b><div class="diahint">${ico('ui-diamond')} A diamond is yours when the fate is revealed!</div>`:me.r===1?`<b class="t-fail">${esc(t('nat1'))}</b>`:''}
          ${!me.rd&&me.luck>0?`<div class="luckbox"><div>${esc(t('belowDc'))}</div><button type="button" class="btn luck" id="pluck">${esc(t('luckUse'))} <small>(${me.luck} ${esc(t('luckLeft'))})</small></button><small class="muted">${esc(t('luckHelp'))}</small><button type="button" class="btn ghost" id="pkeep">${esc(t('keepRoll'))}</button><span class="timer num js-timer"></span></div>`
            :`<div class="muted">${me.rlk?esc(t('luckUsed'))+' ':''}${esc(t('waitReveal'))}</div>`}
@@ -362,12 +367,13 @@ function liveRolls(){
   const sc=SCENES[S.scene],o=sc.o[S.winner],rs=[];
   (S.players||[]).forEach(p=>{if(p.r!=null)rs.push({k:'p:'+(p.id||p.n+'|'+p.c)+':'+p.r+':'+(p.lk||0),n:p.n,c:p.c,r:p.r,st:p.st,cd:p.cd,lk:p.lk||0,hp:p.hp,max:p.max,t:p.t,crit:p.r===20||(p.sub==='shadow'&&p.r===19)});});
   (S.guild||[]).forEach((g,i)=>rs.push({k:'g:'+i,n:tf('guild'),c:null,r:g,crit:g===20}));
+  (S.hire||[]).forEach((g,i)=>rs.push({k:'h:'+i,n:'Hireling',c:null,r:g,crit:g===20,t:g===1?0:g+HIRE_MOD+(g===20?5:0)}));
   rs.forEach(x=>x.tot=x.t!=null?x.t:rollTotal(x.r,x.c,o.tag));
   const avg=rs.length?Math.round(rs.reduce((a,x)=>a+x.tot,0)/rs.length*10)/10:null;
-  return{rs,avg,dc:sc.dc,tag:o.tag};
+  return{rs,avg,dc:S.dc||sc.dc,tag:o.tag};
 }
 function dieHtml(x,tag,drop){
-  const md=x.c&&x.r!==1?(x.t!=null?x.t-x.r-(x.crit?5:0):modOf(x.c,tag)):0;
+  const md=x.r===1?0:x.t!=null?x.t-x.r-(x.crit?5:0):x.c?modOf(x.c,tag):0;
   return `<div class="die3${drop?' drop':''}${x.crit?' crit':x.r===1?' fum':''}" data-k="${esc(x.k||'')}" style="--rot:${(Math.random()*36-18).toFixed(1)}deg">
     <div class="dface"><span class="num">${x.r}</span>${md?`<em>${sgn(md)}</em>`:''}</div><div class="dname">${x.c?cls(x.c).ic+' ':'🎲 '}${esc(x.n)}${x.lk?' 🍀':''}${x.st>=2?' 🔥':x.cd>=2?' 🧊':''}</div></div>`;
 }
@@ -583,7 +589,7 @@ function renderHost(){
           <p class="rfi">${esc(c.en.p)}</p></div>`).join('')}</div>
         <div class="rstake">${esc(RULES.stake.en)}</div></div>`;break;
     case 'intro':
-      h=`<div class="intro3"><div class="ihead">${head}<div class="marketon">${ico('ui-store')} The Yule Market is open on your phones${S.eagle?` · 🦅 Eagle's Eye: +1 on every roll`:''}${S.wish?` · 🌠 A Wish waits for the next roll`:''}</div></div>${twoCol(sc.fi.n,sc.en.n)}${art(sc.id,'sq3')}</div>`;break;
+      h=`<div class="intro3"><div class="ihead">${head}<div class="marketon">${ico('ui-store')} The Yule Market is open on your phones${S.eagle?` · 🦅 Eagle's Eye: +1 on every roll`:''}${S.wish?` · 🌠 A Wish waits for the next roll`:''}</div>${barHtml()}</div>${twoCol(sc.fi.n,sc.en.n)}${art(sc.id,'sq3')}</div>`;break;
     case 'vote':
       h=`<div class="stage"><div class="left">${head}<div class="callout">${bks('voteOnPhones')}</div>
         <div class="bigcount"><span class="num" id="vCount"></span> <span>${bki('votesCast')}</span> <span class="timer js-timer"></span></div><div class="alldone" id="allDone" hidden>${bks('allVoted')}</div>
@@ -595,7 +601,7 @@ function renderHost(){
         ${S.tie?`<div class="muted">${bki('tieBreak')}</div>`:''}
         <div class="callout">${bks('rollOnPhones')}</div>
         <div class="bigcount"><span class="num" id="rCount"></span> <span>${bki('rolledN')}</span> <span class="timer js-timer"></span></div><div class="alldone" id="allDone" hidden>${bks('allRolled')}</div><div id="spirits">${spiritsHtml()}</div></div>
-        <div class="right">${duelHtml(sc.dc,null,null)}<div class="dicefield" id="diceField"></div></div></div>`;break;
+        <div class="right">${duelHtml(S.dc||sc.dc,null,null)}${barHtml()}${(S.hire||[]).length?`<div class="muted hirenote">🎲 A small guild: ${S.hire.length} hireling${S.hire.length>1?'s':''} roll${S.hire.length>1?'':'s'} with you (d20 +${HIRE_MOD})</div>`:''}<div class="dicefield" id="diceField"></div></div></div>`;break;
     case 'rescue':{
       const RL=S.roll,R=S.rescue;
       h=`<div class="stage rescue"><div class="left">${head}

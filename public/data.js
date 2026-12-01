@@ -52,7 +52,7 @@ const SCENES=[
   {tag:'arcane',win:{g:0,v:7500,m:0},lose:{g:0,v:500,m:-10},
    en:{t:"Summon a sensor-forging golem",w:"The Sensor Wizards draw the runes, and a great clay golem awakens and forges sensors at a frightening pace. It never sleeps, never complains and only asks for a firmware update once a week.",l:"The golem awakens, looks around and decides it would rather be an artist. It makes three exquisite sensors and a sculpture of the Frost King that is not flattering. The king hears about the sculpture."}}
  ]},
-{id:'scene-fellowship',dc:14,
+{id:'scene-fellowship',dc:15,
  en:{t:"Raising the Fellowship",n:"Ten thousand sensors will not install themselves, and the guild in Masonhold is only a handful of heroes strong. Notices go up across the New Land: on the sunny Golden Coast, in the Peach Kingdom and across the Lone Star Reach. Heroes wanted: must not be afraid of heights, ice or Frost Kings. By morning a queue of hopefuls stretches around the guildhall: surfers, peach farmers, cowboys and one man who insists he is a wizard. The guild has one day to pick its crews. How does it find the right people?"},
  o:[
   {tag:'charm',win:{g:0,v:500,m:5},lose:{g:-30,v:-1000,m:0},
@@ -72,7 +72,7 @@ const SCENES=[
   {tag:'cunning',win:{g:0,v:1500,m:0},lose:{g:0,v:-2500,m:0},
    en:{t:"Run every test at 2 a.m.",w:"The rogues move every test to two in the morning, when the Lone Star Reach briefly remembers what cool air is. The sensors pass with flying colours, and nobody has to explain the schedule to the inspectors.",l:"The 2 a.m. plan works perfectly, until the guild learns that 2 a.m. is when the local armadillos hold their meetings. Test racks are knocked over and several sensors are carried off into the night."}}
  ]},
-{dc:14,id:'scene5',
+{dc:15,id:'scene5',
  en:{t:"The Crystal Vaults",n:"Beneath the Ice Palace lie the Crystal Vaults, where the Frost King's Thinking Crystals hum day and night. They hold the kingdom's records, the guest lists and the royal gingerbread recipe, and they must never, ever stop. Not for a second. The sensors have to go into the roof right above them. The vault keepers refuse to let anything new touch their crystal network, and the head keeper has a clipboard and no sense of humour. How does the guild install sensors over a vault that can never stop?"},
  o:[
   {tag:'might',win:{g:30,v:4000,m:0},lose:{g:0,v:-1000,m:0},
@@ -102,7 +102,7 @@ const SCENES=[
   {tag:'arcane',win:{g:0,v:1500,m:15},lose:{g:0,v:-1000,m:-10},
    en:{t:"Let the Sense crystal predict the next leak",w:"The Sensor Wizards read the humidity trends like tea leaves and send crews to each seam before it even starts to drip. The Frost King watches the dashboard over breakfast and asks if he can have the app.",l:"The crystal predicts the next leak with total confidence. It is right, but the leak is in the royal bathroom, during the royal bath. The king is not amused."}}
  ]},
-{id:'scene-fans',dc:15,
+{id:'scene-fans',dc:16,
  en:{t:"The Great Fans",n:"With the sensors live, the dashboard finally shows the Frost King where all the moisture comes from: steam from a thousand feast kitchens, rising into the roof every night. Your sensors tell me where it is wet, he rumbles. Now make it dry. The guild has just the thing: VILPE's humidity-control roof fans, which have kept roofs dry in the Old North for years. There is one small problem. In the New Land the fans are still waiting for their Seal from the Underwriters, and the examiners promise it any day now. The feast is in two days. What does the guild do?"},
  o:[
   {tag:'scout',win:{g:0,v:0,m:10},lose:{g:0,v:0,m:-15},
@@ -122,7 +122,7 @@ const SCENES=[
   {tag:'craft',win:{g:0,v:500,m:0},lose:{g:0,v:-2500,m:0},
    en:{t:"Build a crane out of spare vent pipes",w:"The Forge Dwarves bolt spare VILPE vent pipes together into a magnificent crane and winch the crates straight up the towers. The Frost King looks out of his window, sees the crane and asks whether it is for sale.",l:"The crane works perfectly for the first ten crates. Then the wind catches it, and it spins slowly like a weathervane, scattering sensors all over the courtyard."}}
  ]},
-{dc:16,id:'scene9',
+{dc:17,id:'scene9',
  en:{t:"The Frost King's Inspection",n:"The sun sets on Yule Eve, and the great feast is about to begin. The Frost King himself climbs onto the palace roof, twelve feet tall and crowned with icicles, and inspects the work with eyes like frozen lakes. Below, a nervous project manager clutches a checklist and tries to remember whether the warranty covers royal blizzards. The whole guild holds its breath. One last chance to win him over."},
  o:[
   {tag:'charm',win:{g:100,v:0,m:25},lose:{g:0,v:0,m:-20},
@@ -199,15 +199,21 @@ const frostNeed=tier=>FROST[tier]||0;
 const START_GOLD=20;        // every hero starts with a small purse
 const RESCUE_COST=5;        // inspiration per rescue point (gold no longer buys rescues)
 const REVIVE_HP=2;          // a diamond thaws a frozen teammate with this many hearts
+// small guilds: hireling dice fill the guild up to HIRE_MIN rolls (d20 + HIRE_MOD), so one hero's bonuses can't carry a tiny guild
+const HIRE_MIN=5, HIRE_MOD=3;
+// the Frost King's bar: after a legendary result the next difficulty is +1, after a failure or collapse it is -1
+const barAfter=tier=>tier==='legendary'?1:(tier==='fail'||tier==='severe')?-1:0;
+// v2.1 balance (simulated with realistic party play: most heroes vote their best skill, use Yule Luck when asked and shop):
+// 8 players ~33% legendary / ~28% success / ~12% disaster; ~10% of heroes freeze at some point, ~5% stay frozen.
 // XP needed to reach each level (index = level - 1)
 const LEVELS=[0,7,16,30,50,62,75];
 const levelOf=xp=>{let l=1;for(let i=1;i<LEVELS.length;i++)if(xp>=LEVELS[i])l=i+1;return l;};
 // XP rewards the guild's result, your own heroics and teamwork (gold and inspiration only follow the dice)
 const XPV={tier:{legendary:3,success:2,partial:2,fail:1,severe:1},beat:2,nat20:2,save:1,give:1,revive:3};
 const ITEMS=[
- {id:'potion', ic:'🧪',en:'Healing Potion',       d:'Drink it at once: +1 ❤️ (never above your max). One per visit.',price:18,use:'hp'},
- {id:'pearl',  ic:'🫧',en:'Pearl of Power',       d:'+1 🍀 Yule Luck (never above your max).',price:12,use:'luck'},
- {id:'heroism',ic:'⚔️',en:'Potion of Heroism',    d:'+3 on your next task roll.',price:10,use:'hero'},
+ {id:'potion', ic:'🧪',en:'Healing Potion',       d:'Drink it at once: +1 ❤️ (never above your max). One per visit.',price:18,step:6,use:'hp'},
+ {id:'pearl',  ic:'🫧',en:'Pearl of Power',       d:'+1 🍀 Yule Luck (never above your max).',price:12,step:4,use:'luck'},
+ {id:'heroism',ic:'⚔️',en:'Potion of Heroism',    d:'+3 on your next task roll.',price:10,step:5,use:'hero'},
  {id:'shield', ic:'💙',en:'Cloak of Protection',  d:'A shield heart 💙 that takes the next frostbite for you.',price:20,use:'shield'},
  {id:'ring',   ic:'💍',en:'Ring of Invisibility', d:"The cold can't find you: +3 on frostbite saves.",price:25,fx:{frost:3}},
  {id:'ioun',   ic:'💠',en:'Ioun Stone',           d:'+1 on every task roll.',price:35,fx:{all:1}},
@@ -255,7 +261,8 @@ function fxOf(h,g){const o={sk:{}};const add=f=>{if(!f)return;for(const k in f){
  if(h.sub)add((subOf(h.c,h.sub)||{}).fx);if(h.feat)add((featOf(h.feat)||{}).fx);if(g)add(g);return o;}
 const maxHpOf=h=>{const c=cls(h.c);return c?c.hp+(fxOf(h).hp||0):0;};
 const maxLuckOf=h=>{const c=cls(h.c);return c?c.luck+(fxOf(h).luck||0):0;};
-const priceOf=(it,fx)=>Math.ceil(it.price*(1-((fx&&fx.disc)||0)));
+// potions and pearls get dearer every time the same hero buys one (step), so nobody can buy +3 every scene
+const priceOf=(it,fx,n)=>Math.ceil((it.price+(it.step||0)*(n||0))*(1-((fx&&fx.disc)||0)));
 const isCrit=(r,fx)=>r===20||!!(fx&&fx.crit&&r>=fx.crit);
 // extra task-roll bonus on top of the class skill
 const bonusOf=(fx,clsId,tag)=>{if(!fx)return 0;let b=(fx.all||0)+((fx.sk&&fx.sk[tag])||0);const m=modOf(clsId,tag);if(fx.jack&&m<0)b-=m;const c=cls(clsId);if(fx.champ&&c&&c.tag===tag)b+=fx.champ;return b;};
@@ -325,15 +332,15 @@ const RULES={
  quest:{en:"Your quest: install 10,000 VILPE Sense sensors on the Frost King's Ice Palace before Yule Eve, and keep His Majesty happy. Every choice and every roll affects how many sensors go in and what mood the king is in when the feast begins. Those two decide how the tale ends."},
  cards:[
   {ic:'🗳️',en:{t:"Vote",p:"In every scene you vote on your phone for the guild's plan. Each plan tests one skill, and your phone shows how well it suits your class (+3 … −2)."}},
-  {ic:'🎲',en:{t:"Roll",p:"Everyone rolls a d20. Roll + skill + gear = your result. The guild's average decides: collapse, failure, partial, success or legendary. Natural 20 = +5, natural 1 = 0."}},
+  {ic:'🎲',en:{t:"Roll",p:"Everyone rolls a d20. Roll + skill + gear = your result. The guild's average decides: collapse, failure, partial, success or legendary. Natural 20 = +5, natural 1 = 0. A guild of fewer than five gets hireling dice."}},
   {ic:'❤️',en:{t:"Frostbite",p:"After a failure or a partial, everyone who rolled below the difficulty makes a frostbite save. A miss costs 1 ❤️, or 2 on a natural 1 or after a collapse. At 0 you freeze solid: you still vote, but can't roll."}},
   {ic:'🍀',en:{t:"Yule Luck",p:"Bards and Wizards carry 3 Yule Luck, Rangers and Rogues 1. Spend one to reroll and keep the better result: on a task roll for the guild, or on a frostbite save for yourself."}},
-  {ic:'🛒',en:{t:"The Yule Market",p:"While the DM narrates, your phone is a shop. Good rolls and the story earn gold 🪙. Spend it on potions, rings, cloaks and tomes."}},
+  {ic:'🛒',en:{t:"The Yule Market",p:"While the DM narrates, your phone is a shop. Good rolls and the story earn gold 🪙. Spend it on rings, cloaks, tomes and potions. Potions and pearls cost more every time you buy one."}},
   {ic:'✨',en:{t:"Inspiration & rescue",p:"Rolls also earn inspiration. After a failure or partial, a 20-second rescue opens: 5 ✨ = +1 to the guild's total, and the result can rise one level."}},
   {ic:'⭐',en:{t:"XP & levels",p:"XP comes from the guild's result, beating the difficulty, frost saves, rescues and revives. Level 3: a subclass. Level 5: a feat. Level 7 before the finale: a legendary boost. Levels 2, 4 and 6 heal 1 ❤️."}},
   {ic:'💎',en:{t:"Diamonds",p:"A natural 20 on a task roll gives you a diamond. Diamonds can't be bought. Use one on your phone to thaw a frozen teammate back to 2 ❤️."}}
  ],
- stake:{en:"📡 Sensors + 👑 the Frost King's mood = the ending. Watch your ❤️: the cold bites, and only diamonds thaw."}
+ stake:{en:"📡 Sensors + 👑 the Frost King's mood = the ending. After a legendary result he raises the bar (+1 difficulty); after a failure he lowers it (−1)."}
 };
 // what the Frost King says when a result lands (picked per scene so a replay doesn't repeat the same line)
 const REACT={
@@ -343,7 +350,7 @@ const REACT={
  fail:["I have seen better work from snowmen.","Do you know how many statues I have in my garden? Do not become one.","This goes in the minutes. In very cold ink.","I am not angry. I am simply lowering the temperature."],
  severe:["Fetch my statue polish. We may need new decorations.","My ancestors are spinning in their glaciers.","Herald, cancel their dessert. And their spring.","I have frozen suppliers for less. Much less."]
 };
-const GAME={REACT,RULES,CLASSES,TAGS,SCENES,ENDINGS,T,cls,d20,rollTotal,tierOf,modOf,TIERS,lootOf,streakMult,storyOf,FROST,frostNeed,frostDmg,
+const GAME={REACT,RULES,CLASSES,TAGS,SCENES,ENDINGS,T,cls,d20,rollTotal,tierOf,modOf,TIERS,lootOf,streakMult,storyOf,FROST,frostNeed,frostDmg,HIRE_MIN,HIRE_MOD,barAfter,
  START_GOLD,RESCUE_COST,REVIVE_HP,LEVELS,levelOf,XPV,ITEMS,SUBS,FEATS,LEGEND,itemOf,subOf,featOf,fxOf,maxHpOf,maxLuckOf,priceOf,isCrit,bonusOf,taskTotal};
 if(typeof module!=='undefined'&&module.exports)module.exports=GAME;else root.GAME=GAME;
 })(this);

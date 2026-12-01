@@ -696,3 +696,10 @@ body.gold20.onfire::after,body.gold20.oniced::after{box-shadow:inset 0 0 0 4px r
 @keyframes legout{to{opacity:0}}
 @keyframes legpulse{from{filter:drop-shadow(0 0 6px #ffd666)}to{filter:drop-shadow(0 0 26px #ffd666)}}
 @media (prefers-reduced-motion:reduce){.toast,.legend,.legin .legic{animation:none}}
+
+/* v2.1: rising prices, the Frost King's bar, hirelings */
+.itx small.rise{color:#e6b94f;font-size:.74rem;font-weight:700;margin-top:2px}
+.barnote{font-weight:800;font-size:1.1rem;border-radius:12px;padding:6px 14px;justify-self:start;margin-top:6px}
+.barnote.up{color:#ffd666;background:rgba(255,214,102,.1);border:1px solid rgba(255,214,102,.45)}
+.barnote.down{color:#9fdcff;background:rgba(159,220,255,.1);border:1px solid rgba(159,220,255,.45)}
+.hirenote{margin:6px 0 0;font-weight:700}

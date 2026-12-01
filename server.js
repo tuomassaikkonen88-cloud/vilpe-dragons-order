@@ -21,9 +21,12 @@ const STATIC = {
 
 // ---------------- game state ----------------
 const rid = () => Math.random().toString(36).slice(2, 8);
+// dice: tests (TEST_HOOKS=1 only) can queue exact results to check rules deterministically
+const rigQ = [];
+const d20 = () => (rigQ.length ? rigQ.shift() : G.d20());
 const fresh = () => ({ runId: rid(), phase: 'lobby', scene: 0, winner: -1, hand: [0, 0, 0], tally: [0, 0, 0], tie: false,
   outcome: null, res: { g: 100, v: 0, m: 35 }, deadline: 0, guild: [], glory: {}, ending: null, awards: null, lastRolls: [], log: [], frost: null,
-  eagle: 0, wish: 0, legs: [], feed: [], side: { rev: [], leg: [] } });
+  eagle: 0, wish: 0, legs: [], feed: [], side: { rev: [], leg: [] }, bar: 0, barNext: 0, hire: [] });
 let feedId = 0;
 let H = fresh();
 const players = new Map(); // pid -> {pid,n,c,vote:{k,v},roll:{k,r},conns,seen}
@@ -39,6 +42,8 @@ const maxLuck = p => G.maxLuckOf(p);
 const luckOf = p => Math.max(0, maxLuck(p) - (p.lu || 0));
 const shieldOf = p => (p.shield ? 1 : 0) + (p.ward ? 1 : 0);
 const LAST = G.SCENES.length - 1;
+// this scene's difficulty: the scene's own DC plus the Frost King's bar (+1 after a legendary result, -1 after a failure)
+const dcNow = () => G.SCENES[H.scene].dc + (H.bar || 0);
 // ---- event feed for the TV (diamonds, revives, level-ups, purchases, legendary boosts) ----
 function feed(t, o) { H.feed.push({ ...o, id: ++feedId, t, at: Date.now() }); if (H.feed.length > 40) H.feed.splice(0, H.feed.length - 40); }
 // story extras (revives, legendary boosts) belong to the current scene's chapter
@@ -101,6 +106,7 @@ function liveRolls() {
   const out = [];
   for (const p of players.values()) if (p.n && p.roll && p.roll.k === key()) out.push({ pid: p.pid, n: p.n, c: p.roll.c || p.c, r: p.roll.r, phone: true });
   for (const g of H.guild) out.push({ n: null, c: null, r: g, phone: false });
+  for (const r of H.hire) out.push({ n: 'Hireling', c: null, r, phone: false, hire: true });
   return out;
 }
 
@@ -145,7 +151,10 @@ function advance() {
       const tops = [0, 1, 2].filter(i => tl[i] === max);
       H.tie = max > 0 && tops.length > 1; H.winner = tops[Math.floor(Math.random() * tops.length)];
       for (const p of online()) if (p.vote && p.vote.k === key() && p.vote.v !== H.winner) p.rebel = (p.rebel || 0) + 1;
-      H.phase = 'roll'; H.guild = []; H.deadline = Date.now() + 30000; break;
+      H.phase = 'roll'; H.guild = []; H.deadline = Date.now() + 30000;
+      // small guilds get hireling dice so the guild always rolls at least HIRE_MIN dice
+      H.hire = []; for (let i = standing().length; i < G.HIRE_MIN; i++) H.hire.push(d20());
+      break;
     }
     case 'roll': computeRoll(); break;
     case 'rescue': finalizeRoll(); break;
@@ -165,7 +174,7 @@ function advance() {
 const RESCUE_MS = 20000;
 let rescueTimer = null;
 function resetStash(p) { p.maxSt = 0; p.maxCold = 0; p.rebel = 0; p.coins = G.START_GOLD; p.insp = 0;
-  p.xp = 0; p.lvl = 1; p.xpk = ''; p.xpn = 0; p.pend = []; p.sub = null; p.feat = null; p.inv = []; p.hero = 0; p.shield = 0; p.ward = 0; p.dia = 0; p.potK = ''; p.spent = 0; p.rev = 0; p.revd = 0; p.diaK = ''; p.streak = 0; p.cold = 0; p.given = 0; p.loot = null; p.vote = null; p.roll = null; p.done = null;
+  p.xp = 0; p.lvl = 1; p.xpk = ''; p.xpn = 0; p.pend = []; p.sub = null; p.feat = null; p.inv = []; p.hero = 0; p.shield = 0; p.ward = 0; p.dia = 0; p.potK = ''; p.spent = 0; p.rev = 0; p.revd = 0; p.diaK = ''; p.buys = {}; p.streak = 0; p.cold = 0; p.given = 0; p.loot = null; p.vote = null; p.roll = null; p.done = null;
   p.dmg = 0; p.lu = 0; p.out = false; p.fell = -1; p.sv = 0; p.bit = 0; p.lucky = 0; p.lockC = null; p.lockRun = null; }
 function nextScene() {
   clearTimeout(frostTimer); H.frost = null;
@@ -173,7 +182,7 @@ function nextScene() {
   const st = [...players.values()].filter(p => p.n && !p.out && p.lockRun === H.runId);
   const hype = st.filter(p => fx(p).hype).length;
   if (hype) for (const p of st) p.insp += hype;
-  if (H.scene < G.SCENES.length - 1) { H.scene++; H.phase = 'intro'; H.outcome = null; H.winner = -1; H.lastRolls = []; H.rescue = null; H.roll = null; }
+  if (H.scene < G.SCENES.length - 1) { H.scene++; H.bar = H.barNext || 0; H.barNext = 0; H.hire = []; H.phase = 'intro'; H.outcome = null; H.winner = -1; H.lastRolls = []; H.rescue = null; H.roll = null; }
   else { finishGame(); H.phase = 'ending'; }
 }
 // ---------------- frostbite saves ----------------
@@ -200,7 +209,7 @@ function frostHit(e, p) {
 function frostSaved(e, p) { e.done = true; e.wait = false; e.saved = true; e.at = Date.now(); if (p) { p.sv = (p.sv || 0) + 1; gainXp(p, G.XPV.save); } frostLog(); }
 const frostOk = e => e.r === 20 || (e.r !== 1 && e.r >= e.need);
 // Diviner: roll twice, keep the better
-const frostDie = p => { let r = G.d20(); if (p && fx(p).adv) r = Math.max(r, G.d20()); return r; };
+const frostDie = p => { let r = d20(); if (p && fx(p).adv) r = Math.max(r, d20()); return r; };
 // settle a save after a roll: pass, wait for a Yule Luck decision, or take the frostbite
 function frostSettle(e, p) {
   if (frostOk(e)) frostSaved(e, p);
@@ -226,8 +235,9 @@ function frostLog() {
 // Step 1 (end of rolling): guild average, personal streaks and loot. May open a rescue window.
 function computeRoll() {
   let rolls = liveRolls();
-  if (!rolls.length) { for (let i = 0; i < 5; i++) H.guild.push(G.d20()); rolls = liveRolls(); }
-  const sc = G.SCENES[H.scene], o = sc.o[H.winner], k = key();
+  // heroes who never rolled leave a gap: hirelings top the guild up to HIRE_MIN dice
+  while (rolls.length < G.HIRE_MIN) { H.hire.push(d20()); rolls = liveRolls(); }
+  const sc = { ...G.SCENES[H.scene], dc: dcNow() }, o = sc.o[H.winner], k = key();
   const totals = rolls.map(x => ({ ...x, ...totOf(x, o.tag) }));
   const sum = totals.reduce((s, x) => s + x.tot, 0), n = totals.length, avg = sum / n;
   const tier0 = G.tierOf(avg, sc.dc);
@@ -257,6 +267,7 @@ function computeRoll() {
 }
 // a phone roll's total with the hero's gear, subclass, feat, guild boosts and a Potion of Heroism
 function totOf(x, tag) {
+  if (x.hire) return { tot: x.r === 1 ? 0 : x.r + G.HIRE_MOD + (x.r === 20 ? 5 : 0), crit: x.r === 20 };
   if (!x.phone) return { tot: G.rollTotal(x.r, null, tag), crit: x.r === 20 };
   const p = players.get(x.pid); const F = p ? fx(p) : null, hb = p && p.roll ? p.roll.hb || 0 : 0;
   return { tot: G.taskTotal(x.r, x.c, tag, F, hb), crit: G.isCrit(x.r, F) };
@@ -265,7 +276,7 @@ const rescueNeed = () => H.rescue ? Math.max(0, Math.ceil(H.rescue.thr * H.roll.
 // Step 2: apply the (possibly rescued) result
 function finalizeRoll() {
   clearTimeout(rescueTimer);
-  const R = H.roll, sc = G.SCENES[H.scene], o = sc.o[H.winner];
+  const R = H.roll, sc = { ...G.SCENES[H.scene], dc: R.dc }, o = sc.o[H.winner];
   const pts = H.rescue ? H.rescue.pts : 0;
   const avg = (R.sum + pts) / R.n;
   let tier = G.tierOf(avg, sc.dc);
@@ -296,6 +307,7 @@ function finalizeRoll() {
     gainXp(p, e);
   }
   flushLvl();
+  H.barNext = G.barAfter(tier);
   // Abjurer's Arcane Ward recharges after a successful scene
   if (tier === 'success' || tier === 'legendary') for (const p of listed()) if (!p.out && p.sub === 'abjurer') p.ward = 1;
   H.outcome = { avg: Math.round(avg * 10) / 10, avg0: Math.round(R.avg * 10) / 10, dc: sc.dc, tier, tier0: R.tier0, rescued, wished, pts, n: totals.length, delta: d, share, xp: xpTier, dias,
@@ -370,7 +382,7 @@ function publicState() {
     runId: H.runId, phase: H.phase, scene: H.scene, winner: H.winner, tie: H.tie,
     tally: H.phase === 'vote' ? liveTally() : H.tally, hand: H.hand, outcome: H.outcome,
     res: { ...H.res, g: [...players.values()].filter(p => p.n).reduce((s, p) => s + p.coins, 0), i: [...players.values()].filter(p => p.n).reduce((s, p) => s + p.insp, 0), x: [...players.values()].filter(p => p.n).reduce((s, p) => s + (p.xp || 0), 0) },
-    feed: H.feed.slice(-20), eagle: H.eagle, wish: H.wish, legs: H.legs,
+    feed: H.feed.slice(-20), eagle: H.eagle, wish: H.wish, legs: H.legs, dc: dcNow(), bar: H.bar || 0, hire: H.phase === 'roll' ? H.hire : [],
     roll: H.phase === 'rescue' && H.roll ? { sum: H.roll.sum, n: H.roll.n, avg: Math.round(H.roll.avg * 10) / 10, tier0: H.roll.tier0, dc: H.roll.dc } : null,
     rescue: H.phase === 'rescue' && H.rescue ? { pts: H.rescue.pts, target: H.rescue.target, thr: H.rescue.thr, need: rescueNeed(),
       givers: Object.values(H.rescue.givers).sort((a, b) => b.pts - a.pts).slice(0, 12) } : null,
@@ -380,7 +392,7 @@ function publicState() {
       st: p.streak, cd: p.cold, done: p.done === k, hp: hpOf(p), max: maxHp(p), sh: shieldOf(p), luck: luckOf(p), out: !!p.out, lvl: p.lvl || 1, xp: p.xp || 0, dia: p.dia || 0, sub: p.sub, feat: p.feat })),
     frost: H.frost && (H.phase === 'frost' || H.phase === 'result') ? { need: H.frost.need, tier: H.frost.tier, started: H.frost.started, all: frostAllDone(),
       list: H.frost.list.map(e => { const p = players.get(e.pid); return { id: e.id, n: e.n, c: e.c, a: e.a || 'm', r: e.r, done: e.done, wait: e.wait, hit: e.hit, saved: e.saved, fell: e.fell, lk: e.lk, auto: !!e.auto, at: e.at || 0,
-        need: e.need, b: e.b, lost: e.lost || 0, blk: e.blk || '', hp: p ? hpOf(p) : 0, max: p ? maxHp(p) : 0, sh: p ? shieldOf(p) : 0, out: p ? !!p.out : false }; }) } : null,
+        need: e.need, b: e.b, adv: !!e.adv, lost: e.lost || 0, blk: e.blk || '', hp: p ? hpOf(p) : 0, max: p ? maxHp(p) : 0, sh: p ? shieldOf(p) : 0, out: p ? !!p.out : false }; }) } : null,
   };
 }
 function meOf(pid) {
@@ -393,7 +405,7 @@ function meOf(pid) {
     coins: p.coins, insp: p.insp, st: p.streak, cd: p.cold, given: p.given, loot: p.loot && p.loot.k === k ? p.loot : null, done: p.done === k,
     hp: hpOf(p), max: maxHp(p), luck: luckOf(p), maxLuck: maxLuck(p), out: !!p.out, fell: p.fell,
     xp: p.xp || 0, lvl: p.lvl || 1, xpn: p.xpk === k ? p.xpn : 0, dia: p.dia || 0, dnew: p.diaK === k, inv: p.inv, sub: p.sub, feat: p.feat, pend: p.pend, hero: p.hero || 0, shield: p.shield || 0, ward: p.ward || 0,
-    potOk: p.potK !== k, spent: p.spent || 0, rev: p.rev || 0, eagle: H.eagle,
+    potOk: p.potK !== k, spent: p.spent || 0, buys: p.buys, rev: p.rev || 0, eagle: H.eagle,
     fz: [...players.values()].filter(q => q.n && q.out && q !== p && q.lockRun === H.runId).map(q => ({ id: q.pub, n: q.n, c: q.c, a: q.a || 'm' })),
     frost: H.phase === 'frost' && H.frost ? (fe ? { need: fe.need, base: H.frost.need, b: fe.b, adv: fe.adv, tier: H.frost.tier, r: fe.r, done: fe.done, wait: fe.wait, hit: fe.hit, saved: fe.saved, fell: fe.fell, lk: fe.lk, lost: fe.lost || 0, blk: fe.blk || '' } : { safe: true, need: H.frost.need }) : null };
 }
@@ -419,12 +431,13 @@ function body(req) {
 }
 // why a hero can't buy an item right now ('' = can buy)
 function cantBuy(p, it) {
-  if (p.coins < G.priceOf(it, fx(p))) return 'gold';
-  if (it.use === 'hp') { if (p.out) return 'frozen'; if (hpOf(p) >= maxHp(p)) return 'full'; if (p.potK === key()) return 'once'; return ''; }
-  if (it.use === 'luck') return luckOf(p) >= maxLuck(p) ? (maxLuck(p) ? 'full' : 'noluck') : '';
-  if (it.use === 'hero') return p.hero ? 'have' : '';
-  if (it.use === 'shield') return p.shield ? 'have' : '';
-  return p.inv.includes(it.id) ? 'owned' : '';
+  // what you already have comes first, so an owned ring reads "owned" even when you're short of gold
+  if (it.use === 'hp') { if (p.out) return 'frozen'; if (hpOf(p) >= maxHp(p)) return 'full'; if (p.potK === key()) return 'once'; }
+  else if (it.use === 'luck') { if (luckOf(p) >= maxLuck(p)) return maxLuck(p) ? 'full' : 'noluck'; }
+  else if (it.use === 'hero') { if (p.hero) return 'have'; }
+  else if (it.use === 'shield') { if (p.shield) return 'have'; }
+  else if (p.inv.includes(it.id)) return 'owned';
+  return p.coins < G.priceOf(it, fx(p), p.buys[it.id]) ? 'gold' : '';
 }
 const okPid = p => typeof p === 'string' && /^[a-z0-9]{8,32}$/.test(p);
 function getP(pid) {
@@ -488,7 +501,9 @@ const server = http.createServer(async (req, res) => {
       if (b.key !== HOST_KEY) return json(res, 403, { error: 'bad_key' });
       if (b.action === 'next') { if (!b.from || b.from === H.runId + '|' + H.scene + '|' + H.phase) advance(); }
       else if (b.action === 'reset') { clearTimeout(rescueTimer); clearTimeout(frostTimer); clearTimeout(voteTimer); H = fresh(); for (const p of players.values()) resetStash(p); }
-      else if (b.action === 'guild' && H.phase === 'roll' && H.guild.length < 40) H.guild.push(G.d20());
+      else if (b.action === 'guild' && H.phase === 'roll' && H.guild.length < 40) H.guild.push(d20());
+      else if (process.env.TEST_HOOKS === '1' && b.action === 'rig' && Array.isArray(b.d)) { rigQ.length = 0; rigQ.push(...b.d.map(x => clamp(+x || 1, 1, 20))); } // local testing only
+      else if (process.env.TEST_HOOKS === '1' && b.action === 'set' && typeof b.n === 'string') { for (const p of players.values()) if (p.n === b.n) { for (const k of ['sub', 'feat', 'inv', 'shield', 'ward', 'coins', 'insp', 'dia', 'dmg', 'lu', 'hero']) if (k in b) p[k] = b[k]; } } // local testing only
       else if (process.env.TEST_HOOKS === '1' && b.action === 'xp' && typeof b.n === 'string') { for (const p of players.values()) if (p.n === b.n) { gainXp(p, +b.x || 0); if (b.g) p.coins += +b.g; if (b.i) p.insp += +b.i; if (b.dia) p.dia += +b.dia; } } // local testing only
       else if (process.env.TEST_HOOKS === '1' && b.action === 'dmg' && typeof b.n === 'string') { for (const p of players.values()) if (p.n === b.n) { p.dmg = Math.max(0, +b.d || 0); if (hpOf(p) <= 0) { p.dmg = maxHp(p); p.out = true; p.fell = H.scene; } } } // local testing only
       else if (b.action === 'kick' && typeof b.n === 'string') { for (const p of players.values()) if (p.n === b.n) { p.n = ''; p.c = ''; }  checkAuto(); }
@@ -518,7 +533,7 @@ const server = http.createServer(async (req, res) => {
       if (H.phase !== 'roll') return json(res, 409, { error: 'not_rolling' });
       if (p.out) return json(res, 409, { error: 'frozen', me: meOf(p.pid) });
       if (!(p.roll && p.roll.k === key())) {
-        const sc = G.SCENES[H.scene], o = sc.o[H.winner], r = G.d20();
+        const sc = { dc: dcNow() }, o = G.SCENES[H.scene].o[H.winner], r = d20();
         const hb = p.hero ? 3 : 0; p.hero = 0; // a Potion of Heroism is used up on this roll
         // nothing to decide when the roll already beats the difficulty or there is no Yule Luck left
         p.roll = { k: key(), r, c: p.c, lk: 0, hb, done: G.taskTotal(r, p.c, o.tag, fx(p), hb) >= sc.dc || luckOf(p) === 0 };
@@ -535,7 +550,7 @@ const server = http.createServer(async (req, res) => {
       if (p.out || luckOf(p) <= 0) return json(res, 409, { error: 'no_luck', me: meOf(p.pid) });
       if (H.phase === 'roll') {
         const k = key(); if (!(p.roll && p.roll.k === k) || p.roll.done) return json(res, 409, { error: 'not_now', me: meOf(p.pid) });
-        const sc = G.SCENES[H.scene], o = sc.o[H.winner], r2 = G.d20(), F = fx(p), hb = p.roll.hb || 0;
+        const sc = { dc: dcNow() }, o = G.SCENES[H.scene].o[H.winner], r2 = d20(), F = fx(p), hb = p.roll.hb || 0;
         p.lu++; p.lucky = (p.lucky || 0) + 1; p.roll.lk++;
         if (G.taskTotal(r2, p.c, o.tag, F, hb) > G.taskTotal(p.roll.r, p.c, o.tag, F, hb)) p.roll.r = r2;
         p.roll.done = G.taskTotal(p.roll.r, p.c, o.tag, F, hb) >= sc.dc || luckOf(p) === 0;
@@ -567,7 +582,7 @@ const server = http.createServer(async (req, res) => {
       if (H.phase !== 'intro') return json(res, 409, { error: 'closed', me: meOf(p.pid) });
       const it = G.itemOf(b.item); if (!it) return json(res, 400, { error: 'bad_item' });
       const why = cantBuy(p, it); if (why) return json(res, 409, { error: why, me: meOf(p.pid) });
-      const pr = G.priceOf(it, fx(p)); p.coins -= pr; p.spent = (p.spent || 0) + pr;
+      const pr = G.priceOf(it, fx(p), p.buys[it.id]); p.coins -= pr; p.spent = (p.spent || 0) + pr; p.buys[it.id] = (p.buys[it.id] || 0) + 1;
       if (it.use === 'hp') { p.dmg = Math.max(0, (p.dmg || 0) - 1); p.potK = key(); }
       else if (it.use === 'luck') p.lu = Math.max(0, (p.lu || 0) - 1);
       else if (it.use === 'hero') p.hero = 1;
