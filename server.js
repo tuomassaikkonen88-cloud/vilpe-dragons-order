@@ -114,7 +114,9 @@ function liveRolls() {
 let autoTimer = null, autoKey = '';
 const active = () => { const now = Date.now(); return online().filter(p => p.conns > 0 || now - p.seen < 15000); };
 const standing = () => active().filter(p => !p.out);
-const canGive = p => p.insp >= G.RESCUE_COST;
+// rescue gifts get dearer: 5, 7, 9 ... inspiration for the same hero within one rescue
+const giftsOf = p => (H.rescue && H.rescue.givers[p.pub] && H.rescue.givers[p.pub].k) || 0;
+const canGive = p => p.insp >= G.giveCost(giftsOf(p));
 function allDone() {
   const ps = active(); if (!ps.length) return false; const k = key();
   if (H.phase === 'vote') return ps.every(p => p.vote && p.vote.k === k);
@@ -321,16 +323,20 @@ function finalizeRoll() {
     crit: totals.filter(x => x.crit && x.phone).map(x => x.n).slice(0, 6), fum: totals.filter(x => x.r === 1 && x.phone).map(x => x.n).slice(0, 6),
     rescued, wished, resc: !!H.rescue, pts, donor: donor ? donor.n : null, bit: [], fell: [], rev: H.side.rev, leg: H.side.leg });
   H.side = { rev: [], leg: [] };
-  // who must resist the frost: everyone still standing whose own total missed the difficulty
-  const need = G.frostNeed(tier);
+  // who must resist the frost: heroes who missed the difficulty after anything short of legendary (harder target),
+  // and, when the plan went partial or worse, also those who beat it (easier target)
+  const needB = G.frostNeed(tier, true), needA = G.frostNeed(tier, false), need = needB;
   H.frost = null;
-  if (need > 0) {
+  if (needB > 0 || needA > 0) {
     // frost bonuses: gear, subclass and feat, plus the best Oath of Warmth aura among standing heroes
     const aura = Math.max(0, ...standing().map(q => fx(q).aura || 0));
-    const list = totals.filter(x => x.phone && x.tot < sc.dc).map(x => players.get(x.pid)).filter(p => p && p.n && !p.out)
-      .map(p => { const b = (fx(p).frost || 0) + aura; return { pid: p.pid, id: p.pub, n: p.n, c: p.c, a: p.a || 'm', r: null, done: false, wait: false, hit: false, saved: false, fell: false, lk: 0, b, need: Math.max(2, need - b), adv: !!fx(p).adv }; });
-    if (list.length) H.frost = { k: key(), tier, need, started: false, list };
+    const list = totals.filter(x => x.phone && (x.tot < sc.dc ? needB : needA) > 0).map(x => ({ x, p: players.get(x.pid) })).filter(({ p }) => p && p.n && !p.out)
+      .map(({ x, p }) => { const below = x.tot < sc.dc, base = below ? needB : needA, b = (fx(p).frost || 0) + aura;
+        return { pid: p.pid, id: p.pub, n: p.n, c: p.c, a: p.a || 'm', r: null, done: false, wait: false, hit: false, saved: false, fell: false, lk: 0, below, base, b, need: Math.max(2, base - b), adv: !!fx(p).adv }; });
+    if (list.length) H.frost = { k: key(), tier, need, needA, started: false, list };
   }
+  // a legendary result warms the guild: everyone standing heals 1 heart
+  if (tier === 'legendary') { let healed = 0; for (const p of listed()) if (!p.out && (p.dmg || 0) > 0) { p.dmg--; healed++; } H.outcome.celeb = healed; }
   for (const x of totals) {
     if (!x.phone) continue;
     const g = H.glory[x.pid] || (H.glory[x.pid] = { n: x.n, sum: 0, raw: 0, n20: 0, n1: 0, hi: 0, cnt: 0 });
@@ -390,9 +396,9 @@ function publicState() {
     players: listed().map(p => ({ id: p.pub, n: p.n, c: p.c, a: p.a || 'm', voted: !!(p.vote && p.vote.k === k), r: p.roll && p.roll.k === k ? p.roll.r : null, rd: rollDone(p, k), lk: p.roll && p.roll.k === k ? p.roll.lk || 0 : 0,
       t: p.roll && p.roll.k === k && H.winner >= 0 ? totOf({ phone: true, pid: p.pid, r: p.roll.r, c: p.c }, G.SCENES[H.scene].o[H.winner].tag).tot : null,
       st: p.streak, cd: p.cold, done: p.done === k, hp: hpOf(p), max: maxHp(p), sh: shieldOf(p), luck: luckOf(p), out: !!p.out, lvl: p.lvl || 1, xp: p.xp || 0, dia: p.dia || 0, sub: p.sub, feat: p.feat })),
-    frost: H.frost && (H.phase === 'frost' || H.phase === 'result') ? { need: H.frost.need, tier: H.frost.tier, started: H.frost.started, all: frostAllDone(),
+    frost: H.frost && (H.phase === 'frost' || H.phase === 'result') ? { need: H.frost.need, needA: H.frost.needA, tier: H.frost.tier, started: H.frost.started, all: frostAllDone(),
       list: H.frost.list.map(e => { const p = players.get(e.pid); return { id: e.id, n: e.n, c: e.c, a: e.a || 'm', r: e.r, done: e.done, wait: e.wait, hit: e.hit, saved: e.saved, fell: e.fell, lk: e.lk, auto: !!e.auto, at: e.at || 0,
-        need: e.need, b: e.b, adv: !!e.adv, lost: e.lost || 0, blk: e.blk || '', hp: p ? hpOf(p) : 0, max: p ? maxHp(p) : 0, sh: p ? shieldOf(p) : 0, out: p ? !!p.out : false }; }) } : null,
+        need: e.need, below: e.below, b: e.b, adv: !!e.adv, lost: e.lost || 0, blk: e.blk || '', hp: p ? hpOf(p) : 0, max: p ? maxHp(p) : 0, sh: p ? shieldOf(p) : 0, out: p ? !!p.out : false }; }) } : null,
   };
 }
 function meOf(pid) {
@@ -407,7 +413,8 @@ function meOf(pid) {
     xp: p.xp || 0, lvl: p.lvl || 1, xpn: p.xpk === k ? p.xpn : 0, dia: p.dia || 0, dnew: p.diaK === k, inv: p.inv, sub: p.sub, feat: p.feat, pend: p.pend, hero: p.hero || 0, shield: p.shield || 0, ward: p.ward || 0,
     potOk: p.potK !== k, spent: p.spent || 0, buys: p.buys, rev: p.rev || 0, eagle: H.eagle,
     fz: [...players.values()].filter(q => q.n && q.out && q !== p && q.lockRun === H.runId).map(q => ({ id: q.pub, n: q.n, c: q.c, a: q.a || 'm' })),
-    frost: H.phase === 'frost' && H.frost ? (fe ? { need: fe.need, base: H.frost.need, b: fe.b, adv: fe.adv, tier: H.frost.tier, r: fe.r, done: fe.done, wait: fe.wait, hit: fe.hit, saved: fe.saved, fell: fe.fell, lk: fe.lk, lost: fe.lost || 0, blk: fe.blk || '' } : { safe: true, need: H.frost.need }) : null };
+    giveCost: H.phase === 'rescue' ? G.giveCost(giftsOf(p)) : G.RESCUE_COST,
+    frost: H.phase === 'frost' && H.frost ? (fe ? { need: fe.need, base: fe.base, below: fe.below, b: fe.b, adv: fe.adv, tier: H.frost.tier, r: fe.r, done: fe.done, wait: fe.wait, hit: fe.hit, saved: fe.saved, fell: fe.fell, lk: fe.lk, lost: fe.lost || 0, blk: fe.blk || '' } : { safe: true, need: H.frost.need }) : null };
 }
 function send(cl, st) {
   const payload = cl.host ? st : { ...st, players: undefined, me: meOf(cl.pid), count: st.players.length };
@@ -571,10 +578,11 @@ const server = http.createServer(async (req, res) => {
     if (route === '/api/give') {
       if (H.phase !== 'rescue' || !H.rescue) return json(res, 409, { error: 'not_rescue' });
       if (rescueNeed() === 0) return json(res, 409, { error: 'rescued', me: meOf(p.pid) });
-      if (p.insp < G.RESCUE_COST) return json(res, 409, { error: 'broke', me: meOf(p.pid) });
-      p.insp -= G.RESCUE_COST; const pts = fx(p).valor ? 2 : 1; // College of Valor: each point counts double
+      const cost = G.giveCost(giftsOf(p));
+      if (p.insp < cost) return json(res, 409, { error: 'broke', me: meOf(p.pid) });
+      p.insp -= cost; const pts = fx(p).valor ? 2 : 1; // College of Valor: each point counts double
       H.rescue.pts += pts; p.given += pts; gainXp(p, G.XPV.give);
-      const gv = H.rescue.givers[p.pub] || (H.rescue.givers[p.pub] = { id: p.pub, n: p.n, c: p.c, pts: 0 }); gv.pts += pts;
+      const gv = H.rescue.givers[p.pub] || (H.rescue.givers[p.pub] = { id: p.pub, n: p.n, c: p.c, pts: 0 }); gv.pts += pts; gv.k = (gv.k || 0) + 1;
       broadcast(); checkAuto(); return json(res, 200, { ok: true, me: meOf(p.pid) });
     }
     if (route === '/api/buy') {

@@ -93,7 +93,7 @@ let pickClass=null,pickAv=null,rolling=false,pDrumUntil=0,lastLvlKey='',lastDiaK
 (function frameToViewport(){const vv=window.visualViewport;if(!vv)return;const st=document.documentElement.style;let q=0;
   const f=()=>{q=0;st.setProperty('--vvt',vv.offsetTop+'px');st.setProperty('--vvl',vv.offsetLeft+'px');st.setProperty('--vvw',vv.width+'px');st.setProperty('--vvh',vv.height+'px');};
   const req=()=>{if(!q)q=requestAnimationFrame(f);};vv.addEventListener('resize',req);vv.addEventListener('scroll',req);window.addEventListener('scroll',req,{passive:true});f();})();
-const structKey=d=>[d.runId,d.phase,d.scene,d.winner,d.me?[d.me.n,d.me.c,d.me.v,d.me.r??'',d.me.coins,d.me.insp,d.me.done?1:0,d.me.st,d.me.cd,d.me.hp,d.me.luck,d.me.out?1:0,d.me.rd?1:0,d.me.rlk,JSON.stringify(d.me.frost||null),d.me.xp,d.me.lvl,d.me.dia,(d.me.inv||[]).join(':'),d.me.sub,d.me.feat,(d.me.pend||[]).join(':'),d.me.hero,d.me.shield,d.me.ward,d.me.potOk?1:0,(d.me.fz||[]).map(x=>x.id).join(':'),d.me.maxLuck,d.me.eagle,JSON.stringify(d.me.buys||{}),d.dc].join(','):'-',d.awards?1:0,d.rescue&&d.rescue.need===0?1:0].join('|');
+const structKey=d=>[d.runId,d.phase,d.scene,d.winner,d.me?[d.me.n,d.me.c,d.me.v,d.me.r??'',d.me.coins,d.me.insp,d.me.done?1:0,d.me.st,d.me.cd,d.me.hp,d.me.luck,d.me.out?1:0,d.me.rd?1:0,d.me.rlk,JSON.stringify(d.me.frost||null),d.me.xp,d.me.lvl,d.me.dia,(d.me.inv||[]).join(':'),d.me.sub,d.me.feat,(d.me.pend||[]).join(':'),d.me.hero,d.me.shield,d.me.ward,d.me.potOk?1:0,(d.me.fz||[]).map(x=>x.id).join(':'),d.me.maxLuck,d.me.eagle,JSON.stringify(d.me.buys||{}),d.dc,d.me.giveCost].join(','):'-',d.awards?1:0,d.rescue&&d.rescue.need===0?1:0].join('|');
 function updatePlayerLive(){const pc=document.getElementById('pcount');if(pc&&S)pc.textContent=(S.count||0)+' '+t('onlineN');const el=document.getElementById('pconn');if(el){el.className='conn '+(connected?'on':'off');el.textContent='● '+(connected?t('live'):t('reconnecting'));}
   const rn=document.getElementById('prNeed');if(rn&&S&&S.rescue){rn.innerHTML=S.rescue.need>0?`${esc(t('rescueNeed'))}: <b class="num">${S.rescue.need}</b> ${S.rescue.need===1?'point':esc(t('rescuePts'))}`:`<b class="t-success">${esc(t('rescued'))}</b>`;}}
 function lvHtml(me){const nx=nextLv(me.lvl),pv=LEVELS[me.lvl-1]||0,pc=nx?clamp((me.xp-pv)/(nx-pv)*100,0,100):100;
@@ -253,7 +253,7 @@ function playerBody(me,my){
          ${crit?`<b class="t-legendary">${me.r===20?esc(t('nat20')):'CRITICAL 19! Shadowblade strikes!'}</b><div class="diahint">${ico('ui-diamond')} A diamond is yours when the fate is revealed!</div>`:me.r===1?`<b class="t-fail">${esc(t('nat1'))}</b>`:''}
          ${!me.rd&&me.luck>0?`<div class="luckbox"><div>${esc(t('belowDc'))}</div><button type="button" class="btn luck" id="pluck">${esc(t('luckUse'))} <small>(${me.luck} ${esc(t('luckLeft'))})</small></button><small class="muted">${esc(t('luckHelp'))}</small><button type="button" class="btn ghost" id="pkeep">${esc(t('keepRoll'))}</button><span class="timer num js-timer"></span></div>`
            :`<div class="muted">${me.rlk?esc(t('luckUsed'))+' ':''}${esc(t('waitReveal'))}</div>`}
-         ${below&&me.rd?`<div class="frznote sm">❄️ Below the difficulty: if the plan doesn't fully succeed, you'll face a frostbite save.</div>`:''}</div>`;
+         ${below&&me.rd?`<div class="frznote sm">❄️ Below the difficulty: unless the guild's result is legendary, you'll face a frostbite save.</div>`:''}</div>`;
       }
       const hb=me.r==null?(me.hero?3:0):(me.rhb||0),sk=skillOf(me,o.tag);
       return `<div class="card">${head}<div class="chosenl"><span class="muted">${esc(t('chosen'))}:</span> <b>${esc(L(o).t)}</b> <span class="pills">${modPill(sk,esc(tagLabel(o.tag))+(sk!==modOf(me.c,o.tag)?' ★':''))}${flatNow(me).map(x=>modPill(x.n,esc(x.l))).join('')}${hb?modPill(hb,'Heroism'):''}</span></div>${inner}</div>`;}
@@ -262,9 +262,9 @@ function playerBody(me,my){
       return `<div class="card rcard">${head}${lootHtml(me)}<div class="rbig">${esc(t('rescueTitle'))}</div>
         <div>${esc(t('rescueTo'))}: <b class="t-${R.target}">${esc(t('tl_'+R.target))}</b> <span class="timer num js-timer"></span></div>
         <div class="rneedp" id="prNeed"></div><div class="muted">${esc(t('rescueHelp'))}</div>
-        <div class="givebtns one"><button type="button" class="btn insp" data-give="insp"${ok||me.insp<RESCUE_COST||me.done?' disabled':''}>${esc(t('giveInsp'))} → +${me.sub==='valor'?2:1}${me.sub==='valor'?' <small>(Valor)</small>':''}</button></div>
-        <div class="muted">You have <b>${me.insp}</b> ✨ · each gift earns 1 XP</div>
-        ${me.given?`<div class="muted num">${esc(t('gaveTotal'))}: ${me.given} ${esc(t('rescuePts'))}</div>`:''}
+        <div class="givebtns one"><button type="button" class="btn insp" data-give="insp"${ok||me.insp<(me.giveCost||RESCUE_COST)||me.done?' disabled':''}>Give ${me.giveCost||RESCUE_COST} ✨ → +${me.sub==='valor'?2:1}${me.sub==='valor'?' <small>(Valor)</small>':''}</button></div>
+        <div class="muted">You have <b>${me.insp}</b> ✨ · each gift earns 1 XP · your next gift costs 2 more</div>
+        ${me.given?`<div class="muted num">${esc(t('gaveTotal'))}: ${me.given} ${me.given===1?'point':esc(t('rescuePts'))}</div>`:''}
         ${me.done?`<div class="muted center">${esc(t('rescueDoneMsg'))}</div>`:`<button type="button" class="btn ghost" id="pdone">${esc(t('rescueDone'))}</button>`}</div>`;}
     case 'frost':{
       const f=me.frost||{};
@@ -274,7 +274,8 @@ function playerBody(me,my){
       if(f.r==null){
         inner=`<b class="frosthead">❄️ ${esc(t('frostYou'))}</b>${f.tier==='severe'?`<div class="muted">${esc(t('frostSevere'))}</div>`:''}<div class="frostneed">${esc(t('frostNeed').replace('{n}',f.need))}</div>
           ${f.b?`<small class="muted">${f.base} − ${f.b} from your gear, powers and auras</small>`:''}${f.adv?`<small class="muted">🔮 Diviner: you roll twice and keep the better</small>`:''}
-          <small class="muted">A miss costs ${f.tier==='severe'?'2 ❤️':'1 ❤️ (2 on a natural 1)'}${me.shield||me.ward?' · your 💙 shield heart takes the first point':''}</small>
+          ${f.below===false?`<small class="muted">You beat the difficulty, but the plan went ${f.tier==='partial'?'only partly right':'wrong'}: the cold reaches you too.</small>`:''}
+          <small class="muted">A miss costs 1 ❤️ (2 on a natural 1)${me.shield||me.ward?' · your 💙 shield heart takes the first point':''}</small>
           <button type="button" class="die icy" id="psavebtn" aria-label="${esc(t('frostRoll'))}">20</button><span class="muted">${esc(t('frostRoll'))}</span><span class="timer num js-timer"></span>`;
       }else{
         const hitTxt=f.lost>0?`Frostbite! −${f.lost} ❤️`:'Frostbite!';
@@ -288,7 +289,7 @@ function playerBody(me,my){
       if(Date.now()<pDrumUntil)return `<div class="card">${head}<div class="rollbig"><div class="die rolling" aria-hidden="true">?</div><b>${esc(t('fateRolling'))}</b></div></div>`;
       return `<div class="card">${head}<div class="tier t-${oc.tier}">${esc(t('tier_'+oc.tier))}</div>${oc.tier==='partial'?`<div class="muted" style="font-weight:700">${esc(t('partialNote'))}</div>`:''}
        ${oc.rescued?`<div class="rescuedbadge">🛟 ${esc(t('rescuedNote'))} +${oc.pts}</div>`:''}${oc.tier==='severe'?`<div class="muted" style="font-weight:700">${esc(t('severeNote'))}</div>`:''}
-       ${oc.wished?`<div class="rescuedbadge">🌠 A Wish raised the result one level</div>`:''}
+       ${oc.wished?`<div class="rescuedbadge">🌠 A Wish raised the result one level</div>`:''}${oc.celeb?`<div class="rescuedbadge">🎉 The guild celebrates: everyone standing heals 1 ❤️</div>`:''}
        <div class="narr">${esc(oc.tier==='fail'||oc.tier==='severe'?L(o).l:L(o).w)}</div>${deltaHtml(oc.delta,oc.share)}${lootHtml(me)}
        <div class="loot xprow"><span><span class="muted">XP:</span> <b>+${me.xpn||0} ⭐</b></span>${me.dnew?`<span class="diafound">${ico('ui-diamond')}<span>You found a diamond!</span></span>`:''}</div>
        <div class="muted num">${esc(t('groupAvg'))}: ${oc.avg} · ${esc(t('dc'))} ${oc.dc}</div></div>`;}
@@ -628,9 +629,10 @@ function renderHost(){
       const fail=oc.tier==='fail'||oc.tier==='severe';
       const risk=new Set(S.frost&&!S.frost.started?S.frost.list.map(e=>e.n):[]);
       const chips=(S.lastRolls||[]).map(x=>`<span class="chip ${x.r===20?'c20':x.r===1?'c1':''}${risk.has(x.n)?' atrisk':''}"><span>${x.c?cls(x.c).ic:'🎲'}</span><span class="nm">${esc(x.n||tf('guild'))}</span><span class="r num">${x.tot}</span>${risk.has(x.n)?'<span>❄️</span>':''}</span>`).join('');
-      const fw=S.frost&&!S.frost.started&&S.frost.list.length?`<div class="frostwarn">❄️ <b>${S.frost.list.length}</b> ${S.frost.list.length===1?'hero rolled':'heroes rolled'} below the difficulty and must resist the frost: roll <b>${S.frost.need}+</b> on the d20 (gear helps)!</div>`:'';
+      const fw=S.frost&&!S.frost.started&&S.frost.list.length?`<div class="frostwarn">❄️ <b>${S.frost.list.length}</b> ${S.frost.list.length===1?'hero':'heroes'} must resist the frost: <b>${S.frost.need}+</b> for those who missed the difficulty${S.frost.needA?`, <b>${S.frost.needA}+</b> for the rest`:''} (gear helps)!</div>`:'';
       h=`<div class="stage"><div class="left">${head}<div class="tier pop t-${oc.tier}">${BS(tf('tier_'+oc.tier),te('tier_'+oc.tier))}</div>${oc.rescued?`<div class="rescuedbadge">🛟 ${bki('rescuedNote')} +${oc.pts} · ${esc(String(oc.avg0))} → ${esc(String(oc.avg))}</div>`:''}${oc.tier==='severe'?`<div class="pnote">${bks('severeNote')}</div>`:oc.tier==='partial'?`<div class="pnote">${bks('partialNote')}</div>`:''}
         ${oc.wished?`<div class="rescuedbadge">🌠 A Wish raised the result one level</div>`:''}
+        ${oc.celeb?`<div class="rescuedbadge">🎉 The guild celebrates: everyone standing heals 1 ❤️</div>`:''}
         ${twoCol(fail?o.fi.l:o.fi.w,fail?o.en.l:o.en.w,'res')}<div class="bigdeltas">${deltaBi(oc.delta,oc.share)}${oc.xp?`<div class="deltas"><span class="delta xp">+${oc.xp} ⭐ XP for everyone</span>${(oc.dias||[]).map(n=>`<span class="delta dia">💎 ${esc(n)}</span>`).join('')}</div>`:''}</div>${fw}${reactHtml(oc.tier)}</div>
         <div class="right">${duel(oc)}
         <div class="feats">${oc.best?`<div class="feat hero-feat"><span class="eyebrow">${bki('sceneHero')}</span><span class="fw">${esc(oc.best.n)}</span><span class="fs num">${oc.best.t}</span></div>`:''}
@@ -641,7 +643,7 @@ function renderHost(){
       const F=S.frost||{list:[],need:0};
       h=`<div class="stage frost"><div class="left">${head}<div class="callout ftitle">❄️ ${esc(tf('frostTitle'))}</div><div class="rsub">${bks('frostSub')}</div>
         ${F.tier==='severe'?`<div class="pnote">${bks('frostSevere')}</div>`:''}
-        <div class="fneed">${esc(tf('frostNeed').replace('{n}',F.need))}</div><div class="muted">Rings, auras and other gear lower each hero's own target. A miss costs ${F.tier==='severe'?'2 ❤️':'1 ❤️ (2 on a natural 1)'}.</div>
+        <div class="fneed">Missed the difficulty: roll ${F.need}+${F.needA?` · beat it: ${F.needA}+`:''}</div><div class="muted">Rings, auras and other gear lower each hero's own target. A miss costs 1 ❤️ (2 on a natural 1).</div>
         <div class="bigcount"><span id="frostCount"></span> <span>${bki('savesRolled')}</span> <span class="timer js-timer"></span></div>
         <div class="deltas" id="frostSum"></div><div class="alldone" id="allDone" hidden>${bks('frostAll')}</div></div>
         <div class="right"><div class="frostgrid" id="frostGrid"></div></div></div>`;break;}

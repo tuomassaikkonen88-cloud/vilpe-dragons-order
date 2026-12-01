@@ -52,7 +52,7 @@ const SCENES=[
   {tag:'arcane',win:{g:0,v:7500,m:0},lose:{g:0,v:500,m:-10},
    en:{t:"Summon a sensor-forging golem",w:"The Sensor Wizards draw the runes, and a great clay golem awakens and forges sensors at a frightening pace. It never sleeps, never complains and only asks for a firmware update once a week.",l:"The golem awakens, looks around and decides it would rather be an artist. It makes three exquisite sensors and a sculpture of the Frost King that is not flattering. The king hears about the sculpture."}}
  ]},
-{id:'scene-fellowship',dc:15,
+{id:'scene-fellowship',dc:14,
  en:{t:"Raising the Fellowship",n:"Ten thousand sensors will not install themselves, and the guild in Masonhold is only a handful of heroes strong. Notices go up across the New Land: on the sunny Golden Coast, in the Peach Kingdom and across the Lone Star Reach. Heroes wanted: must not be afraid of heights, ice or Frost Kings. By morning a queue of hopefuls stretches around the guildhall: surfers, peach farmers, cowboys and one man who insists he is a wizard. The guild has one day to pick its crews. How does it find the right people?"},
  o:[
   {tag:'charm',win:{g:0,v:500,m:5},lose:{g:-30,v:-1000,m:0},
@@ -164,13 +164,13 @@ en:{title:"The Frost King's Order",sub:"A VILPE USA Yuletide adventure",run:"Run
  aw_streak:"On Fire",aw_cold:"Ice Cube",aw_rebel:"The Rebel",aw_tough:"Unbreakable",mvpSuspense:"And the guild MVP is…",awardsWatch:"The awards are being handed out on the big screen! 👀",statsTitle:"Hero stats",yourStats:"Your stats",colAvg:"avg d20",colPts:"pts",
  av_pts:"points",av_n1:"natural 1s",av_n20:"natural 20s",av_hi:"best roll",av_cd:"misses in a row",av_st:"hits in a row",av_rb:"votes for losing plans",av_gv:"rescue points",av_sv:"frostbite saves",
  coins:"Gold",insp:"Inspiration",coinsShort:"gold",inspShort:"inspiration",tier_severe:"Total collapse",tl_severe:"Collapse",severeNote:"Too deep a hole: no treasure can save this. Penalties are 1.5× and nobody earns loot.",
- rescueTitle:"Rescue!",rescueSub:"Throw your inspiration into the fight on your phones!",rescueNeed:"Still needed",rescuePts:"points",rescued:"Rescued!",rescueShort:"Not enough… yet!",rescueTo:"Push the guild up to",rescueHelp:"5 inspiration ✨ = +1 to the guild's total.",giveCoins:"",giveInsp:"Give 5 ✨",rescueDone:"Done",rescueDoneMsg:"Done. Watch the big screen!",gaveTotal:"You've given",yourStash:"Your stash",lootGot:"Loot",streakHot:"Hot streak",streakCold:"Cold streak",noLoot:"No loot this time.",rescuedNote:"Rescued with",withoutRescue:"without the rescue",endRescue:"End rescue",
+ rescueTitle:"Rescue!",rescueSub:"Throw your inspiration into the fight on your phones!",rescueNeed:"Still needed",rescuePts:"points",rescued:"Rescued!",rescueShort:"Not enough… yet!",rescueTo:"Push the guild up to",rescueHelp:"Your first gift costs 5 ✨ and each further gift 2 more: +1 to the guild's total each time.",giveCoins:"",giveInsp:"Give 5 ✨",rescueDone:"Done",rescueDoneMsg:"Done. Watch the big screen!",gaveTotal:"You've given",yourStash:"Your stash",lootGot:"Loot",streakHot:"Hot streak",streakCold:"Cold streak",noLoot:"No loot this time.",rescuedNote:"Rescued with",withoutRescue:"without the rescue",endRescue:"End rescue",
  aw_rich:"Richest adventurer",aw_insp:"Most inspiring",aw_shop:"Best customer",aw_angel:"Guardian angel",aw_phoenix:"The Phoenix",aw_sage:"Most experienced",av_sp:"gold spent",av_rv:"teammates thawed",av_rd:"times thawed",av_lvl:"level",aw_gen:"Most generous",lootClass:"Collects",allGave:"Everyone is done!",allVoted:"Everyone has voted! Moving on…",allRolled:"Everyone has rolled! The guild's fate is sealed…",fateRolling:"The guild's fate is being decided…",
  questLog:"Quest log",sceneHero:"Hero of the scene",vsWord:"vs",tl_fail:"Failure",tl_partial:"Partial",tl_success:"Success",tl_legendary:"Legendary",nowPlaying:"Now",endStats:"Installed",ofOrder:"of 10,000 sensors",reconnecting:"Reconnecting…",inRoom:"connected",waking:"Waking up the guildhall… (can take up to a minute)",hostKeyBad:"Wrong DM key. Open the DM link with the correct ?key=",joinUrl:"or open",onlineN:"online",kick:"Remove",
  // HP, frostbite and Yule Luck
  hp:"Hit points",luck:"Yule Luck",standing:"Heroes standing",luckUse:"🍀 Use Yule Luck",luckHelp:"Reroll and keep the better result",keepRoll:"Keep this roll",kept:"Roll locked in.",luckUsed:"Yule Luck used! 🍀",luckLeft:"left",
  vsDc:"vs difficulty",belowDc:"Below the difficulty. Your Yule Luck could help the guild…",
- frostTitle:"Frostbite!",frostSub:"The cold bites everyone who rolled below the difficulty. Resist it on your phones!",frostNeed:"Roll {n} or higher to resist",frostSevere:"A total collapse: the cold bites harder!",
+ frostTitle:"Frostbite!",frostSub:"The cold reaches the guild. Resist it on your phones!",frostNeed:"Roll {n} or higher to resist",frostSevere:"A total collapse: the cold reaches everyone!",
  frostYou:"Frostbite save!",frostRoll:"Roll to resist the cold",frostSaved:"You shrug off the cold!",frostHit:"Frostbite! −1 ❤️",frostFell:"You froze solid! 🧊",frostTake:"Take the frostbite",frostSafe:"You rolled high enough. The cold can't touch you this time. ☕",
  frostWait:"Resisting…",frostDone:"The frost has passed.",savedN:"resisted",bitN:"bitten",frozenN:"frozen solid",frostAll:"Every save is in!",frostEnd:"Frostbite saves",
  frozenMe:"You are frozen solid",frozenHelp:"Your hero is an ice statue now, but your spirit lives on: you can still vote on every plan. You just can't roll.",frozenVote:"Frozen spirits can still vote.",frozenRoll:"Frozen solid: the guild rolls without you this time.",
@@ -187,32 +187,37 @@ const tierOf=(avg,dc)=>avg>=dc+2?'legendary':avg>=dc?'success':avg>=dc-3?'partia
 const TIERS=['severe','fail','partial','success','legendary'];
 const lootOf=(r,clsId)=>{if(r===1)return{c:0,i:0};const c=cls(clsId);let co=Math.floor(r/2)+(c&&c.loot==='coin'?3:0),ins=Math.floor(r/5)+(c&&c.loot==='insp'?2:0);if(r===20){co*=2;ins*=2;}return{c:co,i:ins};};
 const streakMult=s=>s>=4?2:s>=2?1.5:1;
-// Frostbite save: after a partial, failed or collapsed scene, everyone whose own total missed the difficulty
-// rolls a d20 (+ their frost bonuses) and must reach this number. A failed save costs 1 heart; a natural 1,
-// or any failed save after a total collapse, costs 2. Natural 20 always resists. Yule Luck rerolls keep the better die.
-// Tuned by simulation (v2 with the store, levels and diamonds): ~10% of heroes freeze at some point, ~5% stay frozen.
-const FROST={partial:14,fail:16,severe:18};
-const frostDmg=(tier,r)=>(tier==='severe'||r===1)?2:1;
-const frostNeed=tier=>FROST[tier]||0;
+// Frostbite (v2.3): the cold reaches more heroes, but every miss costs only 1 heart (2 on a natural 1).
+// Missed the difficulty yourself: you face the frost after anything but a legendary result (FROST_BELOW).
+// Beat it: you face the frost only when the plan went partial or worse (FROST_ABOVE).
+// A legendary result instead warms everyone standing: +1 heart. Natural 20 always resists; Yule Luck rerolls keep the better die.
+// Simulated with realistic play (8 players): heroes lose ~3.4 hearts per game, ~14% freeze at some point, ~5% stay frozen.
+const FROST_BELOW={success:12,partial:15,fail:17,severe:19};
+const FROST_ABOVE={partial:9,fail:11,severe:13};
+const FROST=FROST_BELOW;
+const frostNeed=(tier,below)=>(below===false?FROST_ABOVE:FROST_BELOW)[tier]||0;
+const frostDmg=(tier,r)=>r===1?2:1;
 
 // ---- v2: gold, XP and levels, the Yule Market, subclasses, feats, legendary boosts, diamonds ----
 const START_GOLD=20;        // every hero starts with a small purse
-const RESCUE_COST=5;        // inspiration per rescue point (gold no longer buys rescues)
+const RESCUE_COST=5;        // inspiration for your first rescue point in a rescue (gold no longer buys rescues)
+const RESCUE_STEP=2;        // each further gift from the same hero in the same rescue costs 2 more (5, 7, 9 ...)
+const giveCost=k=>RESCUE_COST+RESCUE_STEP*(k||0);
 const REVIVE_HP=2;          // a diamond thaws a frozen teammate with this many hearts
 // small guilds: hireling dice fill the guild up to HIRE_MIN rolls (d20 + HIRE_MOD), so one hero's bonuses can't carry a tiny guild
 const HIRE_MIN=5, HIRE_MOD=3;
 // the Frost King's bar: after a legendary result the next difficulty is +1, after a failure or collapse it is -1
 const barAfter=tier=>tier==='legendary'?1:(tier==='fail'||tier==='severe')?-1:0;
 // v2.1 balance (simulated with realistic party play: most heroes vote their best skill, use Yule Luck when asked and shop):
-// 8 players ~33% legendary / ~28% success / ~12% disaster; ~10% of heroes freeze at some point, ~5% stay frozen.
+// v2.3, 8 players: ~23% legendary / ~29% success / ~16% disaster; ~14% of heroes freeze at some point, ~5% stay frozen.
 // XP needed to reach each level (index = level - 1)
 const LEVELS=[0,7,16,30,50,62,75];
 const levelOf=xp=>{let l=1;for(let i=1;i<LEVELS.length;i++)if(xp>=LEVELS[i])l=i+1;return l;};
 // XP rewards the guild's result, your own heroics and teamwork (gold and inspiration only follow the dice)
 const XPV={tier:{legendary:3,success:2,partial:2,fail:1,severe:1},beat:2,nat20:2,save:1,give:1,revive:3};
 const ITEMS=[
- {id:'potion', ic:'🧪',en:'Healing Potion',       d:'Drink it at once: +1 ❤️ (never above your max). One per visit.',price:18,step:6,use:'hp'},
- {id:'pearl',  ic:'🫧',en:'Pearl of Power',       d:'+1 🍀 Yule Luck (never above your max).',price:12,step:4,use:'luck'},
+ {id:'potion', ic:'🧪',en:'Healing Potion',       d:'Drink it at once: +1 ❤️ (never above your max). One per visit.',price:18,step:4,use:'hp'},
+ {id:'pearl',  ic:'🫧',en:'Pearl of Power',       d:'+1 🍀 Yule Luck (never above your max).',price:12,step:6,use:'luck'},
  {id:'heroism',ic:'⚔️',en:'Potion of Heroism',    d:'+3 on your next task roll.',price:10,step:5,use:'hero'},
  {id:'shield', ic:'💙',en:'Cloak of Protection',  d:'A shield heart 💙 that takes the next frostbite for you.',price:20,use:'shield'},
  {id:'ring',   ic:'💍',en:'Ring of Invisibility', d:"The cold can't find you: +3 on frostbite saves.",price:25,fx:{frost:3}},
@@ -339,10 +344,10 @@ const RULES={
  cards:[
   {ic:'🗳️',en:{t:"Vote",p:"In every scene you vote on your phone for the guild's plan. Each plan tests one skill, and your phone shows how well it suits your class (+3 … −2)."}},
   {ic:'🎲',en:{t:"Roll",p:"Everyone rolls a d20. Roll + skill + gear = your result. The guild's average decides: collapse, failure, partial, success or legendary. Natural 20 = +5, natural 1 = 0. A guild of fewer than five gets hireling dice."}},
-  {ic:'❤️',en:{t:"Frostbite",p:"After a failure or a partial, everyone who rolled below the difficulty makes a frostbite save. A miss costs 1 ❤️, or 2 on a natural 1 or after a collapse. At 0 you freeze solid: you still vote, but can't roll."}},
+  {ic:'❤️',en:{t:"Frostbite",p:"Miss the difficulty and you make a frostbite save after any result short of legendary. When the plan goes partial or worse, everyone saves. A miss costs 1 ❤️ (2 on a natural 1). A legendary result heals everyone 1 ❤️. At 0 you freeze solid: you still vote, but can't roll."}},
   {ic:'🍀',en:{t:"Yule Luck",p:"Bards and Wizards carry 3 Yule Luck, Rangers and Rogues 1. Spend one to reroll and keep the better result: on a task roll for the guild, or on a frostbite save for yourself."}},
   {ic:'🛒',en:{t:"The Yule Market",p:"While the DM narrates, your phone is a shop. Good rolls and the story earn gold 🪙. Spend it on rings, cloaks, tomes and potions. Potions and pearls cost more every time you buy one."}},
-  {ic:'✨',en:{t:"Inspiration & rescue",p:"Rolls also earn inspiration. After a failure or partial, a 20-second rescue opens: 5 ✨ = +1 to the guild's total, and the result can rise one level."}},
+  {ic:'✨',en:{t:"Inspiration & rescue",p:"Rolls also earn inspiration. After a failure or partial, a 20-second rescue opens: each gift adds +1 to the guild's total. Your first gift costs 5 ✨, each further one 2 more."}},
   {ic:'⭐',en:{t:"XP & levels",p:"XP comes from the guild's result, beating the difficulty, frost saves, rescues and revives. Level 3: a subclass. Level 5: a feat. Level 7 before the finale: a legendary boost. Levels 2, 4 and 6 heal 1 ❤️."}},
   {ic:'💎',en:{t:"Diamonds",p:"A natural 20 on a task roll gives you a diamond. Diamonds can't be bought. Use one on your phone to thaw a frozen teammate back to 2 ❤️."}}
  ],
@@ -356,7 +361,7 @@ const REACT={
  fail:["I have seen better work from snowmen.","Do you know how many statues I have in my garden? Do not become one.","This goes in the minutes. In very cold ink.","I am not angry. I am simply lowering the temperature."],
  severe:["Fetch my statue polish. We may need new decorations.","My ancestors are spinning in their glaciers.","Herald, cancel their dessert. And their spring.","I have frozen suppliers for less. Much less."]
 };
-const GAME={REACT,RULES,CLASSES,TAGS,SCENES,ENDINGS,T,cls,d20,rollTotal,tierOf,modOf,TIERS,lootOf,streakMult,storyOf,FROST,frostNeed,frostDmg,HIRE_MIN,HIRE_MOD,barAfter,
+const GAME={REACT,RULES,CLASSES,TAGS,SCENES,ENDINGS,T,cls,d20,rollTotal,tierOf,modOf,TIERS,lootOf,streakMult,storyOf,FROST,frostNeed,frostDmg,FROST_BELOW,FROST_ABOVE,RESCUE_STEP,giveCost,HIRE_MIN,HIRE_MOD,barAfter,
  START_GOLD,RESCUE_COST,REVIVE_HP,LEVELS,levelOf,XPV,ITEMS,SUBS,FEATS,LEGEND,itemOf,subOf,featOf,fxOf,maxHpOf,maxLuckOf,priceOf,isCrit,bonusOf,taskTotal,skillOf,flatParts};
 if(typeof module!=='undefined'&&module.exports)module.exports=GAME;else root.GAME=GAME;
 })(this);
