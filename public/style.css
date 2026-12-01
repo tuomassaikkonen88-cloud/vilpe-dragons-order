@@ -607,3 +607,92 @@ body.gold20.onfire::after,body.gold20.oniced::after{box-shadow:inset 0 0 0 4px r
 @media (prefers-reduced-motion:reduce){body.gold20::after{animation:none}}
 .cls .chead>.avs{grid-column:1;grid-row:1/6}
 .cls .avs .por{grid-row:auto}
+
+/* ===================== v2: levels, the Yule Market, diamonds, choices, TV toasts ===================== */
+.ico{image-rendering:pixelated;width:40px;height:40px;object-fit:contain;flex:none}
+.ico.big{width:64px;height:64px}
+/* phone hero card: level and XP bar, gear row */
+.lvrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;margin:4px 0 2px}
+.lvb{font-family:var(--f-display);font-size:1.05rem;color:#1a1300;background:linear-gradient(180deg,#ffe48a,#e6b94f);border-radius:8px;padding:1px 8px;line-height:1.3}
+.xpbar{height:8px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden;border:1px solid var(--line)}
+.xpbar i{display:block;height:100%;background:linear-gradient(90deg,#e6b94f,#ffe48a);transition:width .6s}
+.lvrow small{font-size:.78rem;color:var(--muted)}
+.stash .sd b{color:#9fdcff}
+.gearrow{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-top:6px}
+.gearrow .gear .ico{width:30px;height:30px}
+.tagchip{display:inline-flex;align-items:center;gap:4px;font-size:.78rem;font-weight:800;background:rgba(230,185,79,.12);border:1px solid rgba(230,185,79,.4);border-radius:999px;padding:1px 9px 1px 2px;color:var(--gold)}
+.tagchip .ico{width:24px;height:24px}
+/* level-up choice and diamond revive cards */
+.card.choice{border:2px solid var(--gold);box-shadow:0 0 0 3px rgba(230,185,79,.15),0 0 28px rgba(230,185,79,.25);animation:fcpop .6s cubic-bezier(.2,.9,.3,1.4)}
+.lvup{display:flex;align-items:center;gap:12px}
+.lvup h2{margin:0;font-size:1.6rem;color:var(--gold)}
+.chopts{display:grid;gap:8px}
+.chopt{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;text-align:left;background:var(--panel2,rgba(255,255,255,.04));border:2px solid var(--line);border-radius:12px;padding:8px 10px;color:inherit;font:inherit;cursor:pointer}
+.chopt:hover,.chopt:focus-visible{border-color:var(--gold)}
+.chopt .ico{width:52px;height:52px}
+.chopt b{display:block;font-size:1.08rem}
+.chopt small{display:block;color:var(--muted);line-height:1.3}
+.card.revive{border:2px solid var(--ice);box-shadow:0 0 24px rgba(159,220,255,.25)}
+.revs{display:grid;gap:8px}
+.revbtn{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;background:rgba(159,220,255,.08);border:2px solid rgba(159,220,255,.5);border-radius:12px;padding:6px 10px;color:inherit;font:inherit;font-weight:800;cursor:pointer;text-align:left}
+.revbtn .por.pr{width:42px;height:42px;filter:saturate(.2) brightness(1.15) hue-rotate(180deg)}
+.revbtn b{color:var(--ice);font-size:1.05rem}
+/* the Yule Market */
+.card.store{gap:10px}
+.storeart{margin:0;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.storeart img{display:block;width:100%;height:auto;image-rendering:pixelated}
+.shead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.shead h2{margin:0;font-size:1.5rem}
+.purse{font-family:var(--f-display);font-size:1.7rem;color:var(--gold);white-space:nowrap}
+.items{display:grid;gap:6px}
+.item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:12px;padding:6px 8px}
+.item .ico{width:46px;height:46px}
+.itx b{display:block;font-size:1rem}
+.itx small{display:block;color:var(--muted);line-height:1.25;font-size:.82rem}
+.btn.buy{padding:.5em .7em;min-width:76px;font-size:1rem;display:grid;justify-items:center;line-height:1.1}
+.btn.buy s{opacity:.6;font-weight:600}
+.btn.buy small{font-size:.66rem;font-weight:700;opacity:.9}
+.item.owned{border-color:rgba(143,209,138,.5);background:rgba(143,209,138,.07)}
+.item .owned{color:var(--good);font-weight:800;font-size:.9rem;padding:0 6px}
+.herob,.diahint,.diafound{display:inline-flex;align-items:center;gap:6px;font-weight:800;color:var(--gold)}
+.herob .ico,.diahint .ico,.diafound .ico{width:30px;height:30px}
+.diafound{color:#9fdcff}
+.givebtns.one{grid-template-columns:1fr}
+/* TV: guild treasury, market banner, roster levels, deltas */
+.meter.treas{min-width:300px}
+.meter .tri{display:flex;gap:18px;font-size:1.5rem}
+.marketon{display:inline-flex;align-items:center;gap:10px;font-weight:800;color:var(--gold);font-size:1.15rem;background:rgba(230,185,79,.08);border:1px solid rgba(230,185,79,.35);border-radius:999px;padding:3px 16px 3px 6px;justify-self:start}
+.marketon .ico{width:34px;height:34px}
+.ros{grid-template-columns:auto minmax(0,1fr) auto auto}
+.ros .rosl{font-family:var(--f-display);font-size:1rem;color:var(--gold);display:grid;justify-items:center;line-height:1.1}
+.ros .rosl span{font-size:.85rem}
+.delta.xp{color:#ffe48a;border-color:rgba(255,228,138,.45)}
+.delta.dia{color:#9fdcff;border-color:rgba(159,220,255,.45)}
+/* rules page: eight boxes, four by two */
+.rulespage .rgrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+/* TV toasts */
+#toasts{position:fixed;right:28px;bottom:96px;z-index:80;display:grid;gap:10px;justify-items:end;width:520px;pointer-events:none}
+.toast{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;width:100%;background:linear-gradient(160deg,#1a2a4a,#101b33);border:2px solid var(--line);border-radius:16px;padding:10px 16px 10px 10px;box-shadow:0 12px 36px rgba(0,0,0,.5);animation:toastin .5s cubic-bezier(.2,.9,.3,1.3) both}
+.toast.out{animation:toastout .5s ease-in both}
+.toast .ico{width:64px;height:64px}
+.toast b{display:block;font-family:var(--f-display);font-size:1.5rem;line-height:1.1;color:var(--gold)}
+.toast span{display:block;font-size:1.1rem;font-weight:700}
+.toast small{display:block;font-size:.95rem;color:var(--muted);line-height:1.25}
+.toast.dia{border-color:rgba(159,220,255,.7)}.toast.dia b{color:#9fdcff}
+.toast.rev{border-color:rgba(255,138,154,.7)}.toast.rev b{color:#ff8a9a}
+.toast.lvl{border-color:rgba(255,228,138,.8)}
+.toast.buy{padding:6px 14px 6px 8px;width:auto;max-width:100%}.toast.buy .ico{width:44px;height:44px}.toast.buy b{font-size:1.15rem}.toast.buy span{font-size:.95rem;color:var(--muted)}
+@keyframes toastin{from{opacity:0;transform:translateX(60px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes toastout{to{opacity:0;transform:translateX(60px)}}
+/* TV legendary banner */
+.legend{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:radial-gradient(circle at 50% 45%,rgba(255,214,102,.28),rgba(6,10,22,.86) 70%);animation:legin .7s ease-out both;pointer-events:none}
+.legend.out{animation:legout .8s ease-in both}
+.legin{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:36px;align-items:center;max-width:1500px;padding:36px 48px;border:3px solid #ffd666;border-radius:26px;background:linear-gradient(160deg,#2a2210,#121a30);box-shadow:0 0 80px rgba(255,214,102,.45)}
+.legin .legic{width:220px;height:220px;animation:legpulse 1.6s ease-in-out infinite alternate}
+.legin .legpor{width:180px;height:180px;border-width:4px}
+.legtx h2{font-size:3.6rem;color:#ffd666;margin:.1em 0}
+.legtx p{font-size:1.7rem;margin:0;font-weight:700}
+@keyframes legin{from{opacity:0;transform:scale(1.08)}to{opacity:1;transform:none}}
+@keyframes legout{to{opacity:0}}
+@keyframes legpulse{from{filter:drop-shadow(0 0 6px #ffd666)}to{filter:drop-shadow(0 0 26px #ffd666)}}
+@media (prefers-reduced-motion:reduce){.toast,.legend,.legin .legic{animation:none}}

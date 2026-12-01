@@ -1,5 +1,6 @@
 (function(){
-const {RULES,CLASSES,TAGS,SCENES,ENDINGS,T,cls,d20,rollTotal,tierOf,modOf,TIERS,storyOf,frostNeed,REACT}=window.GAME;
+const {RULES,CLASSES,TAGS,SCENES,ENDINGS,T,cls,d20,rollTotal,tierOf,modOf,TIERS,storyOf,frostNeed,REACT,
+  ITEMS,SUBS,FEATS,LEGEND,LEVELS,levelOf,fxOf,priceOf,bonusOf,taskTotal,isCrit,START_GOLD,RESCUE_COST,REVIVE_HP,frostDmg,itemOf,subOf,featOf}=window.GAME;
 // English-only edition: mirror every text as .fi so the (formerly bilingual) TV helpers keep working
 SCENES.forEach(sc=>{sc.fi=sc.en;sc.o.forEach(o=>o.fi=o.en);});Object.values(ENDINGS).forEach(e=>e.fi=e.en);Object.values(TAGS).forEach(x=>x.fi=x.en);
 CLASSES.forEach(c=>c.fi=c.en);RULES.title.fi=RULES.title.en;RULES.quest.fi=RULES.quest.en;RULES.stake.fi=RULES.stake.en;RULES.cards.forEach(c=>c.fi=c.en);
@@ -19,7 +20,17 @@ const skillList=c=>Object.entries(c.sk).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<sp
 const modChips=tag=>[...CLASSES].sort((a,b)=>modOf(b.id,tag)-modOf(a.id,tag)).map(c=>`<span class="pill ${modCls(modOf(c.id,tag))}">${c.ic} ${sgn(modOf(c.id,tag))}</span>`).join('');
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const langSw=()=>'';
-const hearts=(hp,max)=>{let h='';for(let i=0;i<max;i++)h+=i<hp?'❤️':'🤍';return `<span class="hearts" aria-label="${hp} of ${max} hit points">${h}</span>`;};
+const hearts=(hp,max,sh)=>{let h='';for(let i=0;i<max;i++)h+=i<hp?'❤️':'🤍';for(let i=0;i<(sh||0);i++)h+='💙';return `<span class="hearts" aria-label="${hp} of ${max} hit points${sh?' and '+sh+' shield':''}">${h}</span>`;};
+const ico=(name,c)=>`<img class="ico ${c||''}" src="/img/${name}.png?v=${S&&S.iv||''}" alt="" onerror="this.remove()">`;
+const legOf=id=>Object.values(LEGEND).find(x=>x.id===id);
+const nextLv=lvl=>lvl>=LEVELS.length?null:LEVELS[lvl];
+// client mirror of the server's store rules: why this hero can't buy an item right now ('' = can buy)
+function cantBuy(me,it){const F=fxOf(me);if(me.coins<priceOf(it,F))return'gold';
+  if(it.use==='hp'){if(me.out)return'frozen';if(me.hp>=me.max)return'full';if(!me.potOk)return'once';return'';}
+  if(it.use==='luck')return me.luck>=me.maxLuck?(me.maxLuck?'full':'noluck'):'';
+  if(it.use==='hero')return me.hero?'have':'';if(it.use==='shield')return me.shield?'have':'';return(me.inv||[]).includes(it.id)?'owned':'';}
+const WHY={gold:'Not enough gold',full:'Already full',once:'One per visit',have:'Got one',owned:'✓ Owned',frozen:'Frozen',noluck:'No Yule Luck to refill'};
+const sfxP=name=>{try{const a=new Audio('/audio/'+name+'.mp3?v='+((S&&S.iv)||''));a.volume=.7;a.play().catch(()=>{});}catch(e){}};
 const luckPips=n=>n>0?`<span class="luckp" aria-label="${n} Yule Luck">${'🍀'.repeat(n)}</span>`:'';
 const portrait=(id,cls,a)=>`<img class="por ${cls||''}" src="/img/cls-${id}${a==='f'?'-f':''}.png?v=${S&&S.iv||''}" alt="" onerror="this.remove()">`;
 // each class offers two portraits; which one sits on top is shuffled per page load
@@ -70,13 +81,45 @@ setInterval(()=>{
 },500);
 
 /* ---------------- player ---------------- */
-let pickClass=null,pickAv=null,rolling=false,pDrumUntil=0;
-const structKey=d=>[d.runId,d.phase,d.scene,d.winner,d.me?[d.me.n,d.me.c,d.me.v,d.me.r??'',d.me.coins,d.me.insp,d.me.done?1:0,d.me.st,d.me.cd,d.me.hp,d.me.luck,d.me.out?1:0,d.me.rd?1:0,d.me.rlk,JSON.stringify(d.me.frost||null)].join(','):'-',d.awards?1:0,d.rescue&&d.rescue.need===0?1:0].join('|');
+let pickClass=null,pickAv=null,rolling=false,pDrumUntil=0,lastLvlKey='',lastDiaKey='';
+const structKey=d=>[d.runId,d.phase,d.scene,d.winner,d.me?[d.me.n,d.me.c,d.me.v,d.me.r??'',d.me.coins,d.me.insp,d.me.done?1:0,d.me.st,d.me.cd,d.me.hp,d.me.luck,d.me.out?1:0,d.me.rd?1:0,d.me.rlk,JSON.stringify(d.me.frost||null),d.me.xp,d.me.lvl,d.me.dia,(d.me.inv||[]).join(':'),d.me.sub,d.me.feat,(d.me.pend||[]).join(':'),d.me.hero,d.me.shield,d.me.ward,d.me.potOk?1:0,(d.me.fz||[]).map(x=>x.id).join(':'),d.me.maxLuck,d.me.eagle].join(','):'-',d.awards?1:0,d.rescue&&d.rescue.need===0?1:0].join('|');
 function updatePlayerLive(){const pc=document.getElementById('pcount');if(pc&&S)pc.textContent=(S.count||0)+' '+t('onlineN');const el=document.getElementById('pconn');if(el){el.className='conn '+(connected?'on':'off');el.textContent='● '+(connected?t('live'):t('reconnecting'));}
   const rn=document.getElementById('prNeed');if(rn&&S&&S.rescue){rn.innerHTML=S.rescue.need>0?`${esc(t('rescueNeed'))}: <b class="num">${S.rescue.need}</b> ${S.rescue.need===1?'point':esc(t('rescuePts'))}`:`<b class="t-success">${esc(t('rescued'))}</b>`;}}
-function stashHtml(me){return `<div class="stash"><span class="sc">🪙 <b class="num">${me.coins||0}</b></span><span class="si">✨ <b class="num">${me.insp||0}</b></span>${me.st>=2?`<span class="streak hot">🔥 ${me.st} · ${esc(t('streakHot'))}</span>`:me.cd>=2?`<span class="streak cold">🧊 ${me.cd} · ${esc(t('streakCold'))}</span>`:''}</div>`;}
+function lvHtml(me){const nx=nextLv(me.lvl),pv=LEVELS[me.lvl-1]||0,pc=nx?clamp((me.xp-pv)/(nx-pv)*100,0,100):100;
+  return `<div class="lvrow"><b class="lvb">Lv ${me.lvl}</b><div class="xpbar"><i style="width:${pc}%"></i></div><small class="num">${nx?`${me.xp} / ${nx} XP`:`${me.xp} XP · max`}</small></div>`;}
+function gearHtml(me){const g=[];(me.inv||[]).forEach(id=>{const it=itemOf(id);if(it)g.push(`<span class="gear" title="${esc(it.en)}">${ico('item-'+id)}</span>`);});
+  if(me.shield)g.push(`<span class="gear" title="Cloak of Protection">${ico('item-shield')}</span>`);if(me.hero)g.push(`<span class="gear" title="Potion of Heroism">${ico('item-heroism')}</span>`);
+  const sb=me.sub&&subOf(me.c,me.sub),ft=me.feat&&featOf(me.feat);
+  return (g.length||sb||ft)?`<div class="gearrow">${sb?`<span class="tagchip">${ico('sub-'+sb.id)}${esc(sb.en)}</span>`:''}${ft?`<span class="tagchip">${ico('feat-'+ft.id)}${esc(ft.en)}</span>`:''}${g.join('')}</div>`:'';}
+function stashHtml(me){return `<div class="stash"><span class="sc">🪙 <b class="num">${me.coins||0}</b></span><span class="si">✨ <b class="num">${me.insp||0}</b></span>${me.dia?`<span class="sd">💎 <b class="num">${me.dia}</b></span>`:''}${me.st>=2?`<span class="streak hot">🔥 ${me.st} · ${esc(t('streakHot'))}</span>`:me.cd>=2?`<span class="streak cold">🧊 ${me.cd} · ${esc(t('streakCold'))}</span>`:''}</div>`;}
 function lootHtml(me){const l=me.loot;if(!l)return'';if(!l.c&&!l.i)return `<div class="loot muted">${esc(t('noLoot'))}</div>`;
   return `<div class="loot"><span class="muted">${esc(t('lootGot'))}:</span> <b>+${l.c} 🪙</b> <b>+${l.i} ✨</b>${l.mult>1?` <span class="streak hot">🔥 ×${l.mult}</span>`:''}</div>`;}
+/* ---- level-up choices (subclass at 3, feat at 5), diamond revives and the Yule Market ---- */
+function choiceHtml(me){
+  const k=(me.pend||[])[0];if(!k)return'';
+  const opts=k==='sub'?(SUBS[me.c]||[]).map(o=>({...o,img:'sub-'+o.id})):FEATS.map(o=>({...o,img:'feat-'+o.id}));
+  return `<div class="card choice"><div class="lvup">${ico('ui-levelup','big')}<div><div class="eyebrow">Level ${k==='sub'?3:5}!</div><h2>${k==='sub'?'Choose your path':'Choose a feat'}</h2></div></div>
+    <div class="muted">${k==='sub'?`Every ${esc(cls(me.c).en)} walks one of two paths. Choose wisely: it lasts the whole adventure.`:'One feat, for the rest of the adventure.'}</div>
+    <div class="chopts ${k}">${opts.map(o=>`<button type="button" class="chopt" data-choose="${k}|${o.id}">${ico(o.img)}<span><b>${esc(o.en)}</b><small>${esc(o.d)}</small></span></button>`).join('')}</div></div>`;
+}
+const REVIVE_PHASES=['intro','vote','roll','rescue','result','frost'];
+function reviveHtml(me){
+  if(!(me.dia>0)||!(me.fz||[]).length||!REVIVE_PHASES.includes(S.phase))return'';
+  return `<div class="card revive"><div class="lvup">${ico('ui-diamond','big')}<div><div class="eyebrow">You have ${me.dia} diamond${me.dia>1?'s':''}</div><b>Thaw a frozen teammate</b></div></div>
+    <div class="revs">${me.fz.map(f=>`<button type="button" class="revbtn" data-revive="${esc(f.id)}">${portrait(f.c,'pr',f.a)}<span>🧊 ${esc(f.n)}</span><b>💎 Thaw</b></button>`).join('')}</div>
+    <small class="muted">They come back with ${REVIVE_HP} ❤️ and roll again. You earn 3 XP.</small></div>`;
+}
+function storeHtml(me,head){
+  const F=fxOf(me);
+  const row=it=>{const why=cantBuy(me,it),pr=priceOf(it,F),disc=pr<it.price;
+    return `<div class="item${why==='owned'?' owned':''}">${ico('item-'+it.id)}<div class="itx"><b>${esc(it.en)}</b><small>${esc(it.d)}</small></div>
+      ${why==='owned'?`<span class="owned">✓ Owned</span>`:`<button type="button" class="btn buy" data-buy="${it.id}"${why?' disabled':''}>🪙 ${disc?`<s>${it.price}</s> `:''}${pr}${why&&why!=='gold'?`<small>${esc(WHY[why])}</small>`:''}</button>`}</div>`;};
+  return `<div class="card store">${head}<figure class="storeart"><img src="/img/store.png?v=${S.iv||''}" alt="The Yule Market"></figure>
+    <div class="shead"><div><h2>🛒 The Yule Market</h2><small class="muted">Open while the DM tells the tale. It closes when voting starts.</small></div><div class="purse">🪙 <b class="num">${me.coins}</b></div></div>
+    ${me.out?`<div class="frznote">🧊 You're frozen: you can still shop for later, but you can't drink potions until someone thaws you.</div>`:''}
+    <div class="items">${ITEMS.map(row).join('')}</div>
+    <div class="muted center">🎧 ${esc(t('listen'))}</div></div>`;
+}
 function renderPlayer(){
   $('#player').hidden=false;const root=$('#player');
   const keepName=document.getElementById('pname')?.value;
@@ -117,8 +160,13 @@ function renderPlayer(){
   document.body.classList.toggle('gold20',!!gold);
   document.body.classList.toggle('onfire',me.st>=2&&!me.out);document.body.classList.toggle('oniced',(me.cd>=2&&!(me.st>=2))||me.out);document.body.classList.toggle('frozen',!!me.out);
   h+=`<div class="hero${me.out?' isfrozen':''}">${portrait(me.c,'ph',me.a)}<div style="min-width:0"><div class="nm">${esc(me.n)}</div><small class="muted">${c.ic} ${esc(L(c))} · ${esc(t('lootClass'))}: ${c.loot==='coin'?'🪙 +3':'✨ +2'}</small>
-    <div class="hpline">${me.out?`<b class="frz">🧊 ${esc(t('fallen'))}</b>`:hearts(me.hp,me.max)}${me.luck?` <span class="luckl">${luckPips(me.luck)}</span>`:''}</div><div class="sklist row">${skillList(c)}</div>${stashHtml(me)}</div></div>`;
+    <div class="hpline">${me.out?`<b class="frz">🧊 ${esc(t('fallen'))}</b>`:hearts(me.hp,me.max,(me.shield||0)+(me.ward||0))}${me.luck?` <span class="luckl">${luckPips(me.luck)}</span>`:''}</div>${lvHtml(me)}<div class="sklist row">${skillList(c)}</div>${stashHtml(me)}${gearHtml(me)}</div></div>`;
+  // what needs the hero's thumb first: an unrolled die or an open frost save go above level-up choices and revives
+  const busy=(S.phase==='roll'&&me.r==null&&!me.out)||(S.phase==='frost'&&me.frost&&!me.frost.safe&&!me.frost.done);
+  const extra=choiceHtml(me)+reviveHtml(me);
+  if(!busy)h+=extra;
   h+=playerBody(me,c);
+  if(busy)h+=extra;
   h+=`<div class="center" style="display:grid;gap:4px"><span id="pconn" class="conn"></span><button class="linkbtn" id="pchange" type="button">${esc(t('change'))}</button></div>`;
   root.innerHTML=h;
   $('#pchange').onclick=async()=>{pickClass=me.c;pickAv=me.a;await api('leave',{pid});S={...S,me:null};renderPlayer();};
@@ -147,6 +195,14 @@ function renderPlayer(){
     const r=await api('vote',{pid,v});if(r.me){S={...S,me:r.me};renderPlayer();}
   });
   root.querySelectorAll('[data-give]').forEach(b=>b.onclick=async()=>{b.disabled=true;const r=await api('give',{pid,what:b.dataset.give});if(r.me)S={...S,me:r.me};renderPlayer();});
+  root.querySelectorAll('[data-buy]').forEach(b=>b.onclick=async()=>{b.disabled=true;const r=await api('buy',{pid,item:b.dataset.buy});if(r.ok){sfxP('sfx-buy');try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}}if(r.me)S={...S,me:r.me};renderPlayer();});
+  root.querySelectorAll('[data-choose]').forEach(b=>b.onclick=async()=>{const [kind,id]=b.dataset.choose.split('|');root.querySelectorAll('[data-choose]').forEach(x=>x.disabled=true);const r=await api('choose',{pid,kind,id});if(r.ok)sfxP('sfx-levelup');if(r.me)S={...S,me:r.me};renderPlayer();});
+  root.querySelectorAll('[data-revive]').forEach(b=>b.onclick=async()=>{b.disabled=true;const r=await api('revive',{pid,id:b.dataset.revive});if(r.ok){sfxP('sfx-revive');try{navigator.vibrate&&navigator.vibrate([80,60,200])}catch(e){}}if(r.me)S={...S,me:r.me};renderPlayer();});
+  // a level-up or a new diamond buzzes the phone once
+  const lk=S.runId+'|'+me.lvl,dk=S.runId+'|'+S.scene+'|'+me.dia;
+  if(lastLvlKey&&lastLvlKey!==lk&&me.lvl>(+lastLvlKey.split('|')[1]||1)){try{navigator.vibrate&&navigator.vibrate([100,50,100,50,300])}catch(e){}sfxP('sfx-levelup');}
+  lastLvlKey=lk;
+  if(me.dnew&&S.phase==='result'&&lastDiaKey!==dk){lastDiaKey=dk;sfxP('sfx-diamond');}
   const pd=$('#pdone');if(pd)pd.onclick=async()=>{pd.disabled=true;const r=await api('done',{pid});if(r.me)S={...S,me:r.me};renderPlayer();};
   const rb=$('#prollbtn');
   if(rb)rb.onclick=async()=>{
@@ -166,7 +222,7 @@ function playerBody(me,my){
     case 'lobby':return `<div class="card"><div class="eyebrow">VILPE</div><div class="narr">${esc(t('inLobby'))}</div><div class="muted num" id="pcount">${S.count||0} ${esc(t('onlineN'))}</div></div>`;
     case 'rules':return `<div class="card prules"><div class="eyebrow">Before the adventure begins</div><h2>${esc(RULES.title[lang])}</h2><p class="narr">${esc(RULES.quest[lang])}</p>
       ${RULES.cards.map(c=>`<div class="prule"><b>${c.ic} ${esc(c[lang].t)}</b><span>${esc(c[lang].p)}</span></div>`).join('')}<p class="narr"><b>${esc(RULES.stake[lang])}</b></p></div>`;
-    case 'intro':return `<div class="card">${head}<div class="narr">${esc(L(sc).n)}</div><div class="muted">${esc(t('listen'))}</div></div>`;
+    case 'intro':return storeHtml(me,head);
     case 'vote':
       return `<div class="card">${head}<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>${esc(t('voteNow'))}</b><span class="timer num js-timer"></span></div>
        ${sc.o.map((o,i)=>`<button type="button" class="opt" data-vote="${i}" aria-pressed="${me.v===i}"><span class="ttl">${String.fromCharCode(65+i)}. ${esc(L(o).t)}</span><span class="meta"><span class="pill">${esc(tagLabel(o.tag))}</span><span class="pill ${modCls(modOf(me.c,o.tag))}">${sgn(modOf(me.c,o.tag))} ${esc(t('yourBonus'))}</span></span></button>`).join('')}
@@ -176,12 +232,14 @@ function playerBody(me,my){
       if(me.out){
         inner=`<div class="rollbig"><div class="die frozen" aria-hidden="true">🧊</div><b>${esc(t('frozenMe'))}</b><div class="muted">${esc(t('frozenRoll'))}</div></div>`;
       }else if(me.r==null){
-        inner=`<div class="rollbig"><b>${esc(t('rollNow'))}</b><button type="button" class="die" id="prollbtn" aria-label="${esc(t('tapRoll'))}">20</button><span class="muted">${esc(t('tapRoll'))}</span><span class="timer num js-timer"></span></div>`;
+        const gb=bonusOf(fxOf(me,me.eagle?{all:1}:null),me.c,o.tag);
+        inner=`<div class="rollbig"><b>${esc(t('rollNow'))}</b>${me.hero?`<div class="herob">${ico('item-heroism')} Potion of Heroism: +3 on this roll</div>`:''}<button type="button" class="die" id="prollbtn" aria-label="${esc(t('tapRoll'))}">20</button><span class="muted">${esc(t('tapRoll'))}${gb?` · gear and powers ${sgn(gb)}`:''}</span><span class="timer num js-timer"></span></div>`;
       }else{
-        const b=modOf(me.c,o.tag),tot=rollTotal(me.r,me.c,o.tag),below=tot<sc.dc;
-        inner=`<div class="rollbig"><span class="muted">${esc(t('rolled'))}${me.rlk?` · 🍀×${me.rlk}`:''}</span><div class="die ${me.r===20?'crit':me.r===1?'fum':''}">${me.r}</div>
-         <div class="mathline num">${me.r===1?'1 → 0':`${me.r}${b?` ${b>0?'+':'−'} ${Math.abs(b)} (${esc(tagLabel(o.tag))})`:''}${me.r===20?' + 5':''} = ${tot}`} <span class="muted">${esc(t('vsDc'))} ${sc.dc}</span></div>
-         ${me.r===20?`<b class="t-legendary">${esc(t('nat20'))}</b>`:me.r===1?`<b class="t-fail">${esc(t('nat1'))}</b>`:''}
+        const b=modOf(me.c,o.tag),gb=bonusOf(fxOf(me,me.eagle?{all:1}:null),me.c,o.tag),tot=me.rt!=null?me.rt:rollTotal(me.r,me.c,o.tag),below=tot<sc.dc,crit=me.rcrit;
+        const part=(n,lbl)=>n?` ${n>0?'+':'−'} ${Math.abs(n)}${lbl?` <small>(${lbl})</small>`:''}`:'';
+        inner=`<div class="rollbig"><span class="muted">${esc(t('rolled'))}${me.rlk?` · 🍀×${me.rlk}`:''}</span><div class="die ${crit?'crit':me.r===1?'fum':''}">${me.r}</div>
+         <div class="mathline num">${me.r===1?'1 → 0':`${me.r}${part(b,esc(tagLabel(o.tag)))}${part(gb,'gear')}${part(me.rhb,'heroism')}${crit?' + 5':''} = ${tot}`} <span class="muted">${esc(t('vsDc'))} ${sc.dc}</span></div>
+         ${crit?`<b class="t-legendary">${me.r===20?esc(t('nat20')):'CRITICAL 19! Shadowblade strikes!'}</b><div class="diahint">${ico('ui-diamond')} A diamond is yours when the fate is revealed!</div>`:me.r===1?`<b class="t-fail">${esc(t('nat1'))}</b>`:''}
          ${!me.rd&&me.luck>0?`<div class="luckbox"><div>${esc(t('belowDc'))}</div><button type="button" class="btn luck" id="pluck">${esc(t('luckUse'))} <small>(${me.luck} ${esc(t('luckLeft'))})</small></button><small class="muted">${esc(t('luckHelp'))}</small><button type="button" class="btn ghost" id="pkeep">${esc(t('keepRoll'))}</button><span class="timer num js-timer"></span></div>`
            :`<div class="muted">${me.rlk?esc(t('luckUsed'))+' ':''}${esc(t('waitReveal'))}</div>`}
          ${below&&me.rd?`<div class="frznote sm">❄️ Below the difficulty: if the plan doesn't fully succeed, you'll face a frostbite save.</div>`:''}</div>`;
@@ -192,7 +250,8 @@ function playerBody(me,my){
       return `<div class="card rcard">${head}${lootHtml(me)}<div class="rbig">${esc(t('rescueTitle'))}</div>
         <div>${esc(t('rescueTo'))}: <b class="t-${R.target}">${esc(t('tl_'+R.target))}</b> <span class="timer num js-timer"></span></div>
         <div class="rneedp" id="prNeed"></div><div class="muted">${esc(t('rescueHelp'))}</div>
-        <div class="givebtns"><button type="button" class="btn" data-give="coins"${ok||me.coins<20||me.done?' disabled':''}>🪙 ${esc(t('giveCoins'))}</button><button type="button" class="btn insp" data-give="insp"${ok||me.insp<6||me.done?' disabled':''}>✨ ${esc(t('giveInsp'))}</button></div>
+        <div class="givebtns one"><button type="button" class="btn insp" data-give="insp"${ok||me.insp<RESCUE_COST||me.done?' disabled':''}>${esc(t('giveInsp'))} → +${me.sub==='valor'?2:1}${me.sub==='valor'?' <small>(Valor)</small>':''}</button></div>
+        <div class="muted">You have <b>${me.insp}</b> ✨ · each gift earns 1 XP</div>
         ${me.given?`<div class="muted num">${esc(t('gaveTotal'))}: ${me.given} ${esc(t('rescuePts'))}</div>`:''}
         ${me.done?`<div class="muted center">${esc(t('rescueDoneMsg'))}</div>`:`<button type="button" class="btn ghost" id="pdone">${esc(t('rescueDone'))}</button>`}</div>`;}
     case 'frost':{
@@ -202,9 +261,12 @@ function playerBody(me,my){
       let inner;
       if(f.r==null){
         inner=`<b class="frosthead">❄️ ${esc(t('frostYou'))}</b>${f.tier==='severe'?`<div class="muted">${esc(t('frostSevere'))}</div>`:''}<div class="frostneed">${esc(t('frostNeed').replace('{n}',f.need))}</div>
+          ${f.b?`<small class="muted">${f.base} − ${f.b} from your gear, powers and auras</small>`:''}${f.adv?`<small class="muted">🔮 Diviner: you roll twice and keep the better</small>`:''}
+          <small class="muted">A miss costs ${f.tier==='severe'?'2 ❤️':'1 ❤️ (2 on a natural 1)'}${me.shield||me.ward?' · your 💙 shield heart takes the first point':''}</small>
           <button type="button" class="die icy" id="psavebtn" aria-label="${esc(t('frostRoll'))}">20</button><span class="muted">${esc(t('frostRoll'))}</span><span class="timer num js-timer"></span>`;
       }else{
-        const res=f.done?(f.fell?`<b class="t-fail frzbig">${esc(t('frostFell'))}</b><div class="muted">${esc(t('frozenHelp'))}</div>`:f.hit?`<b class="t-fail">${esc(t('frostHit'))}</b>`:`<b class="t-success">${esc(t('frostSaved'))}</b>`)
+        const hitTxt=f.lost>0?`Frostbite! −${f.lost} ❤️`:'Frostbite!';
+        const res=f.done?(f.fell?`<b class="t-fail frzbig">${esc(t('frostFell'))}</b><div class="muted">${esc(t('frozenHelp'))}</div>`:f.hit?`<b class="t-fail">${esc(hitTxt)}</b>${f.blk?`<div class="muted">💙 Your ${f.blk==='ward'?'Arcane Ward':'Cloak of Protection'} soaked a point${f.lost?'':': no hearts lost'}!</div>`:''}`:`<b class="t-success">${esc(t('frostSaved'))}</b><div class="muted">+1 XP</div>`)
           :`<div class="luckbox"><div><b class="t-fail">${f.r} &lt; ${f.need}</b></div><button type="button" class="btn luck" id="pluck">${esc(t('luckUse'))} <small>(${me.luck} ${esc(t('luckLeft'))})</small></button><small class="muted">${esc(t('luckHelp'))}</small><button type="button" class="btn ghost" id="pkeep">${esc(t('frostTake'))}</button><span class="timer num js-timer"></span></div>`;
         inner=`<b class="frosthead">❄️ ${esc(t('frostYou'))}</b><div class="frostneed">${esc(t('frostNeed').replace('{n}',f.need))}</div><div class="die icy ${f.done&&!f.hit?'saved':''} ${f.hit?'fum':''}">${f.r}</div>${f.lk?`<div class="muted">🍀×${f.lk}</div>`:''}${res}`;
       }
@@ -214,7 +276,9 @@ function playerBody(me,my){
       if(Date.now()<pDrumUntil)return `<div class="card">${head}<div class="rollbig"><div class="die rolling" aria-hidden="true">?</div><b>${esc(t('fateRolling'))}</b></div></div>`;
       return `<div class="card">${head}<div class="tier t-${oc.tier}">${esc(t('tier_'+oc.tier))}</div>${oc.tier==='partial'?`<div class="muted" style="font-weight:700">${esc(t('partialNote'))}</div>`:''}
        ${oc.rescued?`<div class="rescuedbadge">🛟 ${esc(t('rescuedNote'))} +${oc.pts}</div>`:''}${oc.tier==='severe'?`<div class="muted" style="font-weight:700">${esc(t('severeNote'))}</div>`:''}
+       ${oc.wished?`<div class="rescuedbadge">🌠 A Wish raised the result one level</div>`:''}
        <div class="narr">${esc(oc.tier==='fail'||oc.tier==='severe'?L(o).l:L(o).w)}</div>${deltaHtml(oc.delta,oc.share)}${lootHtml(me)}
+       <div class="loot"><span class="muted">XP:</span> <b>+${me.xpn||0} ⭐</b>${me.dnew?` <span class="diafound">${ico('ui-diamond')} You found a diamond!</span>`:''}</div>
        <div class="muted num">${esc(t('groupAvg'))}: ${oc.avg} · ${esc(t('dc'))} ${oc.dc}</div></div>`;}
     case 'story':{
       const log=S.log||[],e=S.ending&&ENDINGS[S.ending.id],mvp=((S.awards||[]).find(a=>a.k==='mvp'))||null;
@@ -228,7 +292,7 @@ function playerBody(me,my){
         if(Date.now()<localDeadline){a=`<div class="awwatch">${esc(t('awardsWatch'))}</div>`;clearTimeout(window._awT);window._awT=setTimeout(renderPlayer,localDeadline-Date.now()+200);}
         else{const mine=(S.stats||[]).find(p=>p.n===me.n&&p.c===me.c);
         a=`<div class="eyebrow">${esc(t('awards'))}</div>`+S.awards.slice().reverse().map(x=>`<div class="hero" style="padding:8px 12px"><span class="ic" style="font-size:1.6rem">${AWI[x.k]||'🏅'}</span><div><small class="muted">${esc(t('aw_'+x.k))}</small><div class="nm">${esc(x.n)}</div>${x.n===me.n?`<b class="t-legendary">${esc(t('youWon'))}</b>`:''}</div></div>`).join('')
-          +(mine?`<div class="eyebrow">${esc(t('yourStats'))}</div><div class="mystats"><span>${esc(t('colAvg'))} <b>${mine.avg}</b></span><span>🎯 <b>${mine.pts}</b></span><span>🪙 <b>${mine.co}</b></span><span>❤️ <b>${mine.out?'🧊':mine.hp+'/'+mine.max}</b></span><span>🔥 <b>${mine.st}</b></span><span>🎲20 <b>${mine.n20}</b></span></div>`:'');}
+          +(mine?`<div class="eyebrow">${esc(t('yourStats'))}</div><div class="mystats"><span>${esc(t('colAvg'))} <b>${mine.avg}</b></span><span>🎯 <b>${mine.pts}</b></span><span>⭐ <b>Lv ${mine.lvl}</b></span><span>🛒 <b>${mine.sp}</b></span><span>💎 <b>${mine.dia}</b></span><span>❤️ <b>${mine.out?'🧊':mine.hp+'/'+mine.max}</b></span><span>🔥 <b>${mine.st}</b></span><span>🎲20 <b>${mine.n20}</b></span></div>`:'');}
       }
       return `<div class="card"><div class="eyebrow">${esc(t('theEnd'))}</div>${e?`<h2>${esc(L(e).t)}</h2>${S.ending?`<div class="deltas"><span class="delta ${S.ending.v>=10000?'up':'down'}">${esc(t('endStats'))} ${fmt(S.res.v)} ${esc(t('ofOrder'))}</span><span class="delta">${esc(t('mood'))}: ${esc(moodWord(S.res.m))}</span></div>`:''}<div class="narr">${esc(L(e).n)}</div>`:''}${a}</div>`;}
   }
@@ -296,19 +360,19 @@ function setDuel(avg,dc){
 }
 function liveRolls(){
   const sc=SCENES[S.scene],o=sc.o[S.winner],rs=[];
-  (S.players||[]).forEach(p=>{if(p.r!=null)rs.push({k:'p:'+(p.id||p.n+'|'+p.c)+':'+p.r+':'+(p.lk||0),n:p.n,c:p.c,r:p.r,st:p.st,cd:p.cd,lk:p.lk||0,hp:p.hp,max:p.max});});
-  (S.guild||[]).forEach((g,i)=>rs.push({k:'g:'+i,n:tf('guild'),c:null,r:g}));
-  rs.forEach(x=>x.tot=rollTotal(x.r,x.c,o.tag));
+  (S.players||[]).forEach(p=>{if(p.r!=null)rs.push({k:'p:'+(p.id||p.n+'|'+p.c)+':'+p.r+':'+(p.lk||0),n:p.n,c:p.c,r:p.r,st:p.st,cd:p.cd,lk:p.lk||0,hp:p.hp,max:p.max,t:p.t,crit:p.r===20||(p.sub==='shadow'&&p.r===19)});});
+  (S.guild||[]).forEach((g,i)=>rs.push({k:'g:'+i,n:tf('guild'),c:null,r:g,crit:g===20}));
+  rs.forEach(x=>x.tot=x.t!=null?x.t:rollTotal(x.r,x.c,o.tag));
   const avg=rs.length?Math.round(rs.reduce((a,x)=>a+x.tot,0)/rs.length*10)/10:null;
   return{rs,avg,dc:sc.dc,tag:o.tag};
 }
 function dieHtml(x,tag,drop){
-  const md=x.c&&x.r!==1?modOf(x.c,tag):0;
-  return `<div class="die3${drop?' drop':''}${x.r===20?' crit':x.r===1?' fum':''}" data-k="${esc(x.k||'')}" style="--rot:${(Math.random()*36-18).toFixed(1)}deg">
+  const md=x.c&&x.r!==1?(x.t!=null?x.t-x.r-(x.crit?5:0):modOf(x.c,tag)):0;
+  return `<div class="die3${drop?' drop':''}${x.crit?' crit':x.r===1?' fum':''}" data-k="${esc(x.k||'')}" style="--rot:${(Math.random()*36-18).toFixed(1)}deg">
     <div class="dface"><span class="num">${x.r}</span>${md?`<em>${sgn(md)}</em>`:''}</div><div class="dname">${x.c?cls(x.c).ic+' ':'🎲 '}${esc(x.n)}${x.lk?' 🍀':''}${x.st>=2?' 🔥':x.cd>=2?' 🧊':''}</div></div>`;
 }
 /* ---- guild roster on the vote screen: who has voted (never what), with hearts ---- */
-const rosterCard=p=>`<div class="ros${p.voted?' done':''}${p.out?' frz':''}" data-id="${esc(p.id||p.n)}">${portrait(p.c,'pr',p.a)}<div class="rosb"><div class="rosn">${cls(p.c)?cls(p.c).ic+' ':''}${esc(p.n)}</div><div class="rosh">${p.out?'🧊 frozen spirit':hearts(p.hp,p.max)}</div></div><div class="rosv">${p.voted?'✓':'…'}</div></div>`;
+const rosterCard=p=>`<div class="ros${p.voted?' done':''}${p.out?' frz':''}" data-id="${esc(p.id||p.n)}">${portrait(p.c,'pr',p.a)}<div class="rosb"><div class="rosn">${cls(p.c)?cls(p.c).ic+' ':''}${esc(p.n)}</div><div class="rosh">${p.out?'🧊 frozen spirit':hearts(p.hp,p.max,p.sh)}</div></div><div class="rosl">Lv ${p.lvl||1}${p.dia?`<span>💎${p.dia>1?p.dia:''}</span>`:''}</div><div class="rosv">${p.voted?'✓':'…'}</div></div>`;
 const rosterHtml=()=>(S.players||[]).map(rosterCard).join('');
 function updateRoster(){
   const g=$('#roster');if(!g)return;const ps=S.players||[];
@@ -347,21 +411,21 @@ const spiritsHtml=()=>{const fz=(S.players||[]).filter(p=>p.out);return fz.lengt
 let frostSeen=new Map(),frostSeenKey='';
 function frostCard(e){
   const st=e.fell?'fell':e.hit?'hit':e.saved?'saved':e.wait?'wait':e.r!=null?'rolled':'pending';
-  const msg={fell:'🧊 '+tf('frozenN'),hit:'−1 ❤️',saved:'✨ '+tf('savedN'),wait:'🍀 …',rolled:'…',pending:'❄️ '+tf('frostWait')}[st];
+  const msg={fell:'🧊 '+tf('frozenN'),hit:e.lost>0?`−${e.lost} ❤️${e.blk?' (💙 soaked 1)':''}`:'💙 the shield took it',saved:'✨ '+tf('savedN'),wait:'🍀 …',rolled:'…',pending:'❄️ needs '+e.need+'+'}[st];
   return `<div class="fc ${st}" data-id="${esc(e.id)}"><div class="fcp">${portrait(e.c,'pf',e.a)}</div><div class="fcb"><div class="fcn">${cls(e.c)?cls(e.c).ic+' ':''}${esc(e.n)}</div>
-    <div class="fch">${hearts(e.hp,e.max)}</div><div class="fcs">${esc(msg)}${e.lk?` <span class="muted">🍀×${e.lk}</span>`:''}</div></div><div class="fcr num">${e.r!=null?e.r:'?'}</div></div>`;
+    <div class="fch">${e.out?'🧊':hearts(e.hp,e.max,e.sh)}</div><div class="fcs">${esc(msg)}${e.lk?` <span class="muted">🍀×${e.lk}</span>`:''}</div></div><div class="fcr num">${e.r!=null?e.r:'?'}</div></div>`;
 }
 function updateFrost(){
   const F=S.frost;if(!F)return;const grid=$('#frostGrid');if(!grid)return;
   const fk=S.runId+'|'+S.scene;const first=frostSeenKey!==fk;if(first){frostSeen=new Map();frostSeenKey=fk;}
   F.list.forEach(e=>{
-    const sig=[e.r,e.done,e.wait,e.hit,e.fell,e.lk,e.hp].join(',');const prev=frostSeen.get(e.id);
+    const sig=[e.r,e.done,e.wait,e.hit,e.fell,e.lk,e.hp,e.sh,e.out].join(',');const prev=frostSeen.get(e.id);
     let el=grid.querySelector(`[data-id="${CSS.escape(e.id)}"]`);
     if(!el){grid.insertAdjacentHTML('beforeend',frostCard(e));el=grid.lastElementChild;}
     else if(prev!==sig){el.outerHTML=frostCard(e);el=grid.querySelector(`[data-id="${CSS.escape(e.id)}"]`);if(el&&!first){el.classList.add('pop');}}
     if(!first&&prev!=null&&prev!==sig){
       const was=(prev||'').split(',');
-      if(e.done&&was[1]!=='true')music.sfx(e.fell?'sfx-frozen':e.hit?'sfx-hit':'sfx-saved');
+      if(e.done&&was[1]!=='true')music.sfx(e.fell?'sfx-frozen':e.hit&&e.lost>0?'sfx-hit':'sfx-saved');
       else if(+e.lk>+(was[5]||0))music.sfx('sfx-luck');
     }else if(!first&&prev==null&&e.done)music.sfx(e.fell?'sfx-frozen':e.hit?'sfx-hit':'sfx-saved');
     frostSeen.set(e.id,sig);
@@ -444,20 +508,50 @@ const music=(()=>{
   const unlock=()=>{if(unlocked)return;unlocked=true;if(cur)start(cur);};
   addEventListener('pointerdown',unlock,true);addEventListener('keydown',unlock,true);
   function sfx(name){if(!unlocked||muted)return;try{const a=new Audio(src(name));a.volume=Math.min(1,vol*1.2);a.play().catch(()=>{});}catch(e){}}
-  return{sync,sfx,
+  return{sync,sfx,sting,
     get muted(){return muted},get vol(){return vol},
     setVol(v){vol=Math.max(0,Math.min(1,+v||0));ls.set('vf_vol',vol);if(cur){clearInterval(fades.get(cur));cur.volume=target();}},
     toggle(){muted=!muted;ls.set('vf_mute',muted);if(cur){clearInterval(fades.get(cur));cur.volume=target();}return muted;}};
 })();
+/* ---- TV event feed: toasts for diamonds, thaws, level-ups, purchases; a big banner for legendary boosts ---- */
+let feedSeen=-1;
+function feedBox(){let b=$('#toasts');if(!b){b=document.createElement('div');b.id='toasts';b.setAttribute('aria-live','polite');$('#host').appendChild(b);}return b;}
+function toast(html,cls,ms){const b=feedBox();const el=document.createElement('div');el.className='toast '+(cls||'');el.innerHTML=html;b.appendChild(el);
+  while(b.children.length>5)b.firstElementChild.remove();setTimeout(()=>{el.classList.add('out');setTimeout(()=>el.remove(),600);},ms||5200);}
+const names=ws=>{const n=ws.map(w=>w.n);return n.length>6?esc(n.slice(0,6).join(', '))+` and ${n.length-6} more`:esc(n.join(', '));};
+function legendBanner(e){
+  const lg=legOf(e.lid)||{en:'Legendary boost',d:''};let o=$('#legend');if(o)o.remove();
+  o=document.createElement('div');o.id='legend';o.className='legend';
+  o.innerHTML=`<div class="legin">${ico('leg-'+e.c,'legic')}<div class="legtx"><div class="eyebrow">⚡ Legendary! Level 7</div><h2>${esc(e.n)} unleashes the ${esc(lg.en)}</h2><p>${esc(lg.d)}</p></div>${portrait(e.c,'legpor',e.a)}</div>`;
+  $('#host').appendChild(o);music.sting('sfx-legend',0);setTimeout(()=>{o.classList.add('out');setTimeout(()=>o.remove(),800);},8000);
+}
+function processFeed(){
+  if(!S||!S.feed)return;const fd=S.feed.filter(e=>typeof e.id==='number'),max=fd.length?fd[fd.length-1].id:0;
+  if(feedSeen<0||max<feedSeen){feedSeen=max;return;} // first load or a server restart: don't replay old news
+  const now=Date.now();let lvlSound=false;
+  for(const e of fd){if(e.id<=feedSeen)continue;feedSeen=e.id;
+    switch(e.t){
+      case 'dia':toast(`${ico('ui-diamond')}<div><b>Diamond found!</b><span>${esc(e.n)} rolled a critical ${e.r} and pocketed a diamond 💎</span></div>`,'dia',6500);setTimeout(()=>music.sfx('sfx-diamond'),2400);break;
+      case 'rev':toast(`${ico('ui-revive')}<div><b>Thawed!</b><span>${esc(e.n)} used a diamond to thaw ${esc(e.m)}!</span></div>`,'rev',7000);music.sfx('sfx-revive');break;
+      case 'lvl':{const why={2:'+1 ❤️ healed',3:'Choose your subclass on your phone!',4:'+1 ❤️ healed',5:'Choose a feat on your phone!',6:'+1 ❤️ healed',7:'The top of the mountain!'}[e.L]||'';
+        toast(`${ico('ui-levelup')}<div><b>Level ${e.L}!</b><span>${names(e.who)}</span><small>${why}</small></div>`,'lvl',e.L===3||e.L===5?7500:5500);lvlSound=true;break;}
+      case 'sub':{const o=subOf(e.c,e.sid);if(o)toast(`${ico('sub-'+o.id)}<div><b>${esc(e.n)}: ${esc(o.en)}</b><small>${esc(o.d)}</small></div>`,'sub',5500);break;}
+      case 'feat':{const o=featOf(e.sid);if(o)toast(`${ico('feat-'+o.id)}<div><b>${esc(e.n)}: ${esc(o.en)}</b><small>${esc(o.d)}</small></div>`,'sub',5000);break;}
+      case 'buy':{const it=itemOf(e.item);if(it)toast(`${ico('item-'+it.id)}<div><span>${esc(e.n)} bought</span><b>${esc(it.en)}</b></div>`,'buy',3200);break;}
+      case 'leg':if(e.late)toast(`${ico('ui-levelup')}<div><b>${esc(e.n)} reached level 7!</b><small>Too late for a legendary boost, but a legend all the same.</small></div>`,'lvl',7000);
+        else if(now-e.at<30000)legendBanner(e);break;
+    }}
+  if(lvlSound)setTimeout(()=>music.sfx('sfx-levelup'),1200);
+}
 function renderHost(){
   $('#host').hidden=false;
   if(badKey||!hostKey){$('#hostBand').innerHTML='';$('#dmBar').innerHTML='';$('#hostStage').innerHTML=`<div class="err">${esc(tf('hostKeyBad'))}<br>${esc(te('hostKeyBad'))}</div>`;return;}
   if(!S){$('#hostBand').innerHTML=`<div class="brand"><h1>${esc(tf('title'))}</h1><div class="sub">VILPE USA · A Yuletide adventure</div></div>`;$('#hostStage').innerHTML=`<div class="muted">${bki('waking')}</div>`;renderDm();return;}
-  setHeat(S.res.m);music.sync();
+  setHeat(S.res.m);music.sync();processFeed();
   const r=S.res;
   $('#hostBand').innerHTML=`<div class="brand"><h1>${esc(tf('title'))}</h1><div class="sub">VILPE USA · A Yuletide adventure</div></div>
    <div class="score">
-    <div class="meter"><span class="lbl">🪙 ${bki('coins')}</span><span class="val num" style="color:var(--gold)">${fmtFi(r.g)}</span></div>
+    <div class="meter treas"><span class="lbl">The guild's treasury</span><span class="val num tri"><span title="Gold" style="color:var(--gold)">🪙 ${fmtFi(r.g)}</span><span title="Inspiration" style="color:#c9b8ff">✨ ${fmtFi(r.i||0)}</span><span title="XP" style="color:#ffe48a">⭐ ${fmtFi(r.x||0)}</span></span></div>
     <div class="meter"><span class="lbl">❤️ ${bki('standing')}</span><span class="val num" style="color:#ff8a9a">${(S.players||[]).filter(p=>!p.out).length} <small class="muted" style="font-size:1rem">/ ${(S.players||[]).length}</small></span></div>
     <div class="meter"><span class="lbl">${bki('vents')}</span><span class="val num">${fmtFi(r.v)} <small class="muted" style="font-size:1rem">/ 10,000</small></span><div class="bar"><i style="width:${clamp(r.v/100,0,100)}%"></i></div></div>
     <div class="meter"><span class="lbl">${bki('mood')}</span><span class="val mval">${BI(tf(moodKey(r.m)),te(moodKey(r.m)))}</span><div class="bar mood"><i style="width:${r.m}%"></i></div></div>
@@ -489,7 +583,7 @@ function renderHost(){
           <p class="rfi">${esc(c.en.p)}</p></div>`).join('')}</div>
         <div class="rstake">${esc(RULES.stake.en)}</div></div>`;break;
     case 'intro':
-      h=`<div class="intro3"><div class="ihead">${head}</div>${twoCol(sc.fi.n,sc.en.n)}${art(sc.id,'sq3')}</div>`;break;
+      h=`<div class="intro3"><div class="ihead">${head}<div class="marketon">${ico('ui-store')} The Yule Market is open on your phones${S.eagle?` · 🦅 Eagle's Eye: +1 on every roll`:''}${S.wish?` · 🌠 A Wish waits for the next roll`:''}</div></div>${twoCol(sc.fi.n,sc.en.n)}${art(sc.id,'sq3')}</div>`;break;
     case 'vote':
       h=`<div class="stage"><div class="left">${head}<div class="callout">${bks('voteOnPhones')}</div>
         <div class="bigcount"><span class="num" id="vCount"></span> <span>${bki('votesCast')}</span> <span class="timer js-timer"></span></div><div class="alldone" id="allDone" hidden>${bks('allVoted')}</div>
@@ -521,9 +615,10 @@ function renderHost(){
       const fail=oc.tier==='fail'||oc.tier==='severe';
       const risk=new Set(S.frost&&!S.frost.started?S.frost.list.map(e=>e.n):[]);
       const chips=(S.lastRolls||[]).map(x=>`<span class="chip ${x.r===20?'c20':x.r===1?'c1':''}${risk.has(x.n)?' atrisk':''}"><span>${x.c?cls(x.c).ic:'🎲'}</span><span class="nm">${esc(x.n||tf('guild'))}</span><span class="r num">${x.tot}</span>${risk.has(x.n)?'<span>❄️</span>':''}</span>`).join('');
-      const fw=S.frost&&!S.frost.started&&S.frost.list.length?`<div class="frostwarn">❄️ <b>${S.frost.list.length}</b> ${S.frost.list.length===1?'hero rolled':'heroes rolled'} below the difficulty and must resist the frost: roll <b>${S.frost.need}+</b> on the d20!</div>`:'';
+      const fw=S.frost&&!S.frost.started&&S.frost.list.length?`<div class="frostwarn">❄️ <b>${S.frost.list.length}</b> ${S.frost.list.length===1?'hero rolled':'heroes rolled'} below the difficulty and must resist the frost: roll <b>${S.frost.need}+</b> on the d20 (gear helps)!</div>`:'';
       h=`<div class="stage"><div class="left">${head}<div class="tier pop t-${oc.tier}">${BS(tf('tier_'+oc.tier),te('tier_'+oc.tier))}</div>${oc.rescued?`<div class="rescuedbadge">🛟 ${bki('rescuedNote')} +${oc.pts} · ${esc(String(oc.avg0))} → ${esc(String(oc.avg))}</div>`:''}${oc.tier==='severe'?`<div class="pnote">${bks('severeNote')}</div>`:oc.tier==='partial'?`<div class="pnote">${bks('partialNote')}</div>`:''}
-        ${twoCol(fail?o.fi.l:o.fi.w,fail?o.en.l:o.en.w,'res')}<div class="bigdeltas">${deltaBi(oc.delta,oc.share)}</div>${fw}${reactHtml(oc.tier)}</div>
+        ${oc.wished?`<div class="rescuedbadge">🌠 A Wish raised the result one level</div>`:''}
+        ${twoCol(fail?o.fi.l:o.fi.w,fail?o.en.l:o.en.w,'res')}<div class="bigdeltas">${deltaBi(oc.delta,oc.share)}${oc.xp?`<div class="deltas"><span class="delta xp">+${oc.xp} ⭐ XP for everyone</span>${(oc.dias||[]).map(n=>`<span class="delta dia">💎 ${esc(n)}</span>`).join('')}</div>`:''}</div>${fw}${reactHtml(oc.tier)}</div>
         <div class="right">${duel(oc)}
         <div class="feats">${oc.best?`<div class="feat hero-feat"><span class="eyebrow">${bki('sceneHero')}</span><span class="fw">${esc(oc.best.n)}</span><span class="fs num">${oc.best.t}</span></div>`:''}
         ${oc.crit.length?`<div class="feat"><span class="eyebrow">${bki('crits')}</span><div class="chips">${oc.crit.map(n=>`<span class="chip c20">${esc(n)}</span>`).join('')}</div></div>`:''}
@@ -533,7 +628,7 @@ function renderHost(){
       const F=S.frost||{list:[],need:0};
       h=`<div class="stage frost"><div class="left">${head}<div class="callout ftitle">❄️ ${esc(tf('frostTitle'))}</div><div class="rsub">${bks('frostSub')}</div>
         ${F.tier==='severe'?`<div class="pnote">${bks('frostSevere')}</div>`:''}
-        <div class="fneed">${esc(tf('frostNeed').replace('{n}',F.need))}</div>
+        <div class="fneed">${esc(tf('frostNeed').replace('{n}',F.need))}</div><div class="muted">Rings, auras and other gear lower each hero's own target. A miss costs ${F.tier==='severe'?'2 ❤️':'1 ❤️ (2 on a natural 1)'}.</div>
         <div class="bigcount"><span id="frostCount"></span> <span>${bki('savesRolled')}</span> <span class="timer js-timer"></span></div>
         <div class="deltas" id="frostSum"></div><div class="alldone" id="allDone" hidden>${bks('frostAll')}</div></div>
         <div class="right"><div class="frostgrid" id="frostGrid"></div></div></div>`;break;}
@@ -551,7 +646,7 @@ function renderHost(){
         <div class="sctx"><span class="eyebrow">${BI(tf('scene')+' '+(x.s+1),te('scene')+' '+(x.s+1))}</span>
           <b class="sct">${esc(sc.en.t)}</b>
           <span class="scp">»${esc(o.fi.t)}«</span>
-          <span class="scb"><span class="tierb sm t-${x.tier}">${esc(tf('tl_'+x.tier))}</span>${x.hero?`<span class="chip c20">⭐ <span class="nm">${esc(x.hero.n)}</span><span class="r num">${x.hero.t}</span></span>`:''}${x.rescued?`<span class="chip">🛟 +${x.pts}</span>`:''}${(x.crit||[]).length?`<span class="chip">🎲20 ×${x.crit.length}</span>`:''}${(x.fell||[]).length?`<span class="chip frz">🧊 ${esc(x.fell.join(', '))}</span>`:(x.bit||[]).length?`<span class="chip">❄️ ×${x.bit.length}</span>`:''}</span></div></div>`;};
+          <span class="scb"><span class="tierb sm t-${x.tier}">${esc(tf('tl_'+x.tier))}</span>${x.hero?`<span class="chip c20">⭐ <span class="nm">${esc(x.hero.n)}</span><span class="r num">${x.hero.t}</span></span>`:''}${x.rescued?`<span class="chip">🛟 +${x.pts}</span>`:''}${(x.crit||[]).length?`<span class="chip">🎲20 ×${x.crit.length}</span>`:''}${(x.fell||[]).length?`<span class="chip frz">🧊 ${esc(x.fell.join(', '))}</span>`:(x.bit||[]).length?`<span class="chip">❄️ ×${x.bit.length}</span>`:''}${(x.rev||[]).length?`<span class="chip">💎 ×${x.rev.length}</span>`:''}${(x.leg||[]).map(l=>`<span class="chip c20">⚡ ${esc(l.n)}</span>`).join('')}</span></div></div>`;};
       const fi=STORYFIN.fi,en=STORYFIN.en;
       h=`<div class="storypage"><div class="sbanner">${art('ending-'+S.ending.id,'sendimg')}
           <div class="sbtx"><span class="eyebrow">${BI('Killan tarina','The Tale of the Guild')}</span>
@@ -574,9 +669,9 @@ function renderHost(){
         ${mvp?`<div class="mvpb" style="--d0:${(mvpAt-2.6-elapsed).toFixed(2)}s;--d:${(mvpAt-elapsed).toFixed(2)}s"><div class="mvpq">👑 ${bks('mvpSuspense')}</div>
           <div class="mvpf"><span class="mvpcrown">👑</span><div class="awtx"><span class="t">${bki('aw_mvp')}</span><span class="w">${mvp.c&&cls(mvp.c)?cls(mvp.c).ic+' ':''}${esc(mvp.n)}</span><span class="ax">${awVal(mvp)}</span></div></div></div>`:''}</div>
         <aside class="awstats"><div class="eyebrow">${bki('statsTitle')}</div>
-          <div class="strow sthead"><span>#</span><span></span><span>🎯</span><span>🎲</span><span>🪙</span><span>❤️</span><span>🔥</span></div>
-          <div class="strows">${st.map((p,i)=>`<div class="strow" style="--w:${Math.round(p.pts/max*100)}%"><span class="num">${i+1}</span><span class="sn">${cls(p.c)?cls(p.c).ic:''} ${esc(p.n)}</span><span class="num stp">${p.pts}</span><span class="num">${p.avg}</span><span class="num">${p.co}</span><span class="num">${p.out?'🧊':p.hp+'/'+p.max}</span><span class="num">${p.st}</span></div>`).join('')}</div>
-          <div class="stlegend">🎯 points · 🎲 avg d20 · ❤️ hit points left · 🔥 best streak</div>
+          <div class="strow sthead"><span>#</span><span></span><span>🎯</span><span>🎲</span><span>⭐</span><span>❤️</span><span>🔥</span></div>
+          <div class="strows">${st.map((p,i)=>`<div class="strow" style="--w:${Math.round(p.pts/max*100)}%"><span class="num">${i+1}</span><span class="sn">${cls(p.c)?cls(p.c).ic:''} ${esc(p.n)}</span><span class="num stp">${p.pts}</span><span class="num">${p.avg}</span><span class="num">${p.lvl}</span><span class="num">${p.out?'🧊':p.hp+'/'+p.max}</span><span class="num">${p.st}</span></div>`).join('')}</div>
+          <div class="stlegend">🎯 points · 🎲 avg d20 · ⭐ level · ❤️ hit points left · 🔥 best streak</div>
         </aside></div>`;break;}
   }
   const fadeSig=S.phase+S.scene+(drum?'d':'');
@@ -591,7 +686,7 @@ const storyInfo=()=>({seed:S.runId,players:(S.stats||[]).length,ending:S.ending&
 const STORY_PRO=9,STORY_CH=14;
 function storySlide(n){const el=(S.storyMs||0)/1000+(Date.now()-storyRecv)/1000;const auto=el<STORY_PRO?0:1+Math.floor((el-STORY_PRO)/STORY_CH);return clamp(auto+storyOff,0,n-1);}
 const STORYFIN={fi:'It was never about the destination. It was about the journey, and the stories that will still be told next Yule.',en:'It was never about the destination. It was about the journey, and the stories that will still be told next Yule.'};
-const AWI={snack:'⛄',fumble:'🤦',cold:'🧊',rebel:'🏴',gen:'🛟',insp:'✨',rich:'🪙',streak:'🔥',luck:'🍀',tough:'🧣',mvp:'👑'};
+const AWI={snack:'⛄',fumble:'🤦',cold:'🧊',rebel:'🏴',gen:'🛟',insp:'✨',rich:'🪙',streak:'🔥',luck:'🍀',tough:'🧣',mvp:'👑',shop:'🛒',angel:'💎',phoenix:'🌅',sage:'⭐'};
 let awardsRecv=Date.now();
 function awVal(a){const x=a.x;switch(a.k){
   case 'mvp':case 'snack':return `${x} ${BI(tf('av_pts'),te('av_pts'))}`;
@@ -602,7 +697,9 @@ function awVal(a){const x=a.x;switch(a.k){
   case 'rebel':return `${x} ${BI(tf('av_rb'),te('av_rb'))}`;
   case 'gen':return `${x} ${BI(tf('av_gv'),te('av_gv'))}`;
   case 'tough':return `${x} ${BI(tf('av_sv'),te('av_sv'))}`;
-  case 'rich':return `${x} 🪙`;case 'insp':return `${x} ✨`;}return '';}
+  case 'rich':return `${x} 🪙`;case 'insp':return `${x} ✨`;
+  case 'shop':return `${x} ${BI(tf('av_sp'),te('av_sp'))}`;case 'angel':return `${x} ${BI(tf('av_rv'),te('av_rv'))}`;
+  case 'phoenix':return `${BI(tf('av_rd'),te('av_rd'))}: ${x}`;case 'sage':return `${BI(tf('av_lvl'),te('av_lvl'))} ${x}`;}return '';}
 let dmSig='';
 function renderDm(){
   const bar=$('#dmBar');if(!S){dmSig='';bar.innerHTML=`<span class="tag">DM</span><span class="conn off">● ${esc(tf('reconnecting'))}</span>`;return;}
