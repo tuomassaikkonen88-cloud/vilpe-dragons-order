@@ -21,7 +21,9 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const langSw=()=>'';
 const hearts=(hp,max)=>{let h='';for(let i=0;i<max;i++)h+=i<hp?'❤️':'🤍';return `<span class="hearts" aria-label="${hp} of ${max} hit points">${h}</span>`;};
 const luckPips=n=>n>0?`<span class="luckp" aria-label="${n} Yule Luck">${'🍀'.repeat(n)}</span>`:'';
-const portrait=(id,cls)=>`<img class="por ${cls||''}" src="/img/cls-${id}.png?v=${S&&S.iv||''}" alt="" onerror="this.remove()">`;
+const portrait=(id,cls,a)=>`<img class="por ${cls||''}" src="/img/cls-${id}${a==='f'?'-f':''}.png?v=${S&&S.iv||''}" alt="" onerror="this.remove()">`;
+// each class offers two portraits; which one sits on top is shuffled per page load
+const AVORD={};CLASSES.forEach(c=>AVORD[c.id]=Math.random()<.5?['m','f']:['f','m']);
 function deltaHtml(d,share){
   if(!d)return'';const o=[];
   if(share)o.push(`<span class="delta ${share>0?'up':'down'}">${share>0?'+':''}${share} 🪙</span>`);
@@ -68,10 +70,10 @@ setInterval(()=>{
 },500);
 
 /* ---------------- player ---------------- */
-let pickClass=null,rolling=false,pDrumUntil=0;
+let pickClass=null,pickAv=null,rolling=false,pDrumUntil=0;
 const structKey=d=>[d.runId,d.phase,d.scene,d.winner,d.me?[d.me.n,d.me.c,d.me.v,d.me.r??'',d.me.coins,d.me.insp,d.me.done?1:0,d.me.st,d.me.cd,d.me.hp,d.me.luck,d.me.out?1:0,d.me.rd?1:0,d.me.rlk,JSON.stringify(d.me.frost||null)].join(','):'-',d.awards?1:0,d.rescue&&d.rescue.need===0?1:0].join('|');
 function updatePlayerLive(){const pc=document.getElementById('pcount');if(pc&&S)pc.textContent=(S.count||0)+' '+t('onlineN');const el=document.getElementById('pconn');if(el){el.className='conn '+(connected?'on':'off');el.textContent='● '+(connected?t('live'):t('reconnecting'));}
-  const rn=document.getElementById('prNeed');if(rn&&S&&S.rescue){rn.innerHTML=S.rescue.need>0?`${esc(t('rescueNeed'))}: <b class="num">${S.rescue.need}</b> ${esc(t('rescuePts'))}`:`<b class="t-success">${esc(t('rescued'))}</b>`;}}
+  const rn=document.getElementById('prNeed');if(rn&&S&&S.rescue){rn.innerHTML=S.rescue.need>0?`${esc(t('rescueNeed'))}: <b class="num">${S.rescue.need}</b> ${S.rescue.need===1?'point':esc(t('rescuePts'))}`:`<b class="t-success">${esc(t('rescued'))}</b>`;}}
 function stashHtml(me){return `<div class="stash"><span class="sc">🪙 <b class="num">${me.coins||0}</b></span><span class="si">✨ <b class="num">${me.insp||0}</b></span>${me.st>=2?`<span class="streak hot">🔥 ${me.st} · ${esc(t('streakHot'))}</span>`:me.cd>=2?`<span class="streak cold">🧊 ${me.cd} · ${esc(t('streakCold'))}</span>`:''}</div>`;}
 function lootHtml(me){const l=me.loot;if(!l)return'';if(!l.c&&!l.i)return `<div class="loot muted">${esc(t('noLoot'))}</div>`;
   return `<div class="loot"><span class="muted">${esc(t('lootGot'))}:</span> <b>+${l.c} 🪙</b> <b>+${l.i} ✨</b>${l.mult>1?` <span class="streak hot">🔥 ×${l.mult}</span>`:''}</div>`;}
@@ -88,30 +90,38 @@ function renderPlayer(){
     h+=`<div class="card"><div class="muted">${esc(t('prologue'))}</div>
       <div class="field"><label for="pname">${esc(t('yourName'))}</label><input id="pname" maxlength="18" autocomplete="off" placeholder="${esc(t('namePh'))}" value="${esc(keepName||ls.get('vf_name',''))}"></div>
       <div class="field"><span style="font-weight:800">${esc(t('pickClass'))}</span><div class="classes">
-      ${CLASSES.map(c=>`<button type="button" class="cls" data-cls="${c.id}" aria-pressed="${pickClass===c.id}"><span class="chead">${portrait(c.id,'pc')}<span><b>${c.ic} ${esc(L(c))}</b><small class="cdesc">${esc(c.d)}</small></span></span>
+      ${CLASSES.map(c=>`<button type="button" class="cls" data-cls="${c.id}" aria-pressed="${pickClass===c.id}"><span class="chead"><span class="avs">${AVORD[c.id].map((a,i)=>`<span class="av${pickClass===c.id&&(pickAv||AVORD[c.id][0])===a?' on':''}" data-av="${a}" role="img" aria-label="Portrait ${i+1}">${portrait(c.id,'pc',a)}</span>`).join('')}</span><span><b>${c.ic} ${esc(L(c))}</b><small class="cdesc">${esc(c.d)}</small></span></span>
         <span class="hl">${hearts(c.hp,c.hp)}${c.luck?` <span class="luckl">${luckPips(c.luck)}</span>`:''}</span><small class="lootcls">${esc(t('lootClass'))}: ${c.loot==='coin'?'🪙 +3':'✨ +2'}</small><span class="sklist">${skillList(c)}</span></button>`).join('')}
       </div></div>
       <button class="btn" id="pjoin" type="button">${esc(t('joinBtn'))}</button><span id="pconn" class="conn center"></span></div>`;
     root.innerHTML=h;
     const valid=()=>{$('#pjoin').disabled=!($('#pname').value.trim()&&pickClass);};
-    root.querySelectorAll('[data-cls]').forEach(b=>b.onclick=()=>{pickClass=b.dataset.cls;root.querySelectorAll('[data-cls]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));valid();});
+    root.querySelectorAll('[data-cls]').forEach(b=>b.onclick=ev=>{
+      const av=ev.target.closest('[data-av]'),c=b.dataset.cls;
+      if(av)pickAv=av.dataset.av;else if(pickClass!==c)pickAv=AVORD[c][0];
+      pickClass=c;
+      root.querySelectorAll('[data-cls]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+      root.querySelectorAll('[data-av]').forEach(x=>x.classList.toggle('on',x.closest('[data-cls]')===b&&x.dataset.av===pickAv));
+      valid();});
     $('#pname').oninput=valid;valid();
     $('#pjoin').onclick=async()=>{
       const n=$('#pname').value.trim();if(!n||!pickClass)return;
       $('#pjoin').disabled=true;ls.set('vf_name',n);
-      const r=await api('join',{pid,n,c:pickClass});
+      const r=await api('join',{pid,n,c:pickClass,a:pickAv||AVORD[pickClass][0]});
       if(r.me){S={...S,me:r.me};renderPlayer();}else{$('#pjoin').disabled=false;let e=document.getElementById('pjerr');if(!e){e=document.createElement('div');e.id='pjerr';e.className='err';$('#pjoin').after(e);}e.textContent=t(r.error==='full'?'joinFull':'joinErr');}
     };
     updatePlayerLive();return;
   }
   const c=cls(me.c);
+  const gold=(me.r===20&&['roll','rescue','result'].includes(S.phase))||(S.phase==='frost'&&me.frost&&me.frost.r===20);
+  document.body.classList.toggle('gold20',!!gold);
   document.body.classList.toggle('onfire',me.st>=2&&!me.out);document.body.classList.toggle('oniced',(me.cd>=2&&!(me.st>=2))||me.out);document.body.classList.toggle('frozen',!!me.out);
-  h+=`<div class="hero${me.out?' isfrozen':''}">${portrait(me.c,'ph')}<div style="min-width:0"><div class="nm">${esc(me.n)}</div><small class="muted">${c.ic} ${esc(L(c))} · ${esc(t('lootClass'))}: ${c.loot==='coin'?'🪙 +3':'✨ +2'}</small>
+  h+=`<div class="hero${me.out?' isfrozen':''}">${portrait(me.c,'ph',me.a)}<div style="min-width:0"><div class="nm">${esc(me.n)}</div><small class="muted">${c.ic} ${esc(L(c))} · ${esc(t('lootClass'))}: ${c.loot==='coin'?'🪙 +3':'✨ +2'}</small>
     <div class="hpline">${me.out?`<b class="frz">🧊 ${esc(t('fallen'))}</b>`:hearts(me.hp,me.max)}${me.luck?` <span class="luckl">${luckPips(me.luck)}</span>`:''}</div><div class="sklist row">${skillList(c)}</div>${stashHtml(me)}</div></div>`;
   h+=playerBody(me,c);
   h+=`<div class="center" style="display:grid;gap:4px"><span id="pconn" class="conn"></span><button class="linkbtn" id="pchange" type="button">${esc(t('change'))}</button></div>`;
   root.innerHTML=h;
-  $('#pchange').onclick=async()=>{pickClass=me.c;await api('leave',{pid});S={...S,me:null};renderPlayer();};
+  $('#pchange').onclick=async()=>{pickClass=me.c;pickAv=me.a;await api('leave',{pid});S={...S,me:null};renderPlayer();};
   if(S.phase!=='lobby')$('#pchange').hidden=true;
   const spin=(el,ms)=>{if(!el)return()=>{};el.classList.add('rolling');const iv=setInterval(()=>{el.textContent=d20();},70);return()=>clearInterval(iv);};
   const lb=$('#pluck');
@@ -119,7 +129,7 @@ function renderPlayer(){
     if(rolling)return;rolling=true;lb.disabled=true;const kb=$('#pkeep');if(kb)kb.disabled=true;
     const stop=spin(document.querySelector('#player .die'));
     const [r]=await Promise.all([api('luck',{pid}),new Promise(z=>setTimeout(z,900))]);
-    stop();rolling=false;if(r.me){S={...S,me:r.me};try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}
+    stop();rolling=false;if(r.me){S={...S,me:r.me};try{navigator.vibrate&&navigator.vibrate(r.r2===20?2000:60)}catch(e){}}
     renderPlayer();
   };
   const kb=$('#pkeep');if(kb)kb.onclick=async()=>{kb.disabled=true;const r=await api('keep',{pid});if(r.me)S={...S,me:r.me};renderPlayer();};
@@ -129,7 +139,7 @@ function renderPlayer(){
     const stop=spin(sb);
     const [r]=await Promise.all([api('save',{pid}),new Promise(z=>setTimeout(z,1100))]);
     stop();rolling=false;
-    if(r.me){S={...S,me:r.me};const f=r.me.frost;try{navigator.vibrate&&navigator.vibrate(f&&f.hit?[200,80,200]:60)}catch(e){}}
+    if(r.me){S={...S,me:r.me};const f=r.me.frost;try{navigator.vibrate&&navigator.vibrate(f&&f.r===20?2000:f&&f.hit?[200,80,200]:60)}catch(e){}}
     renderPlayer();
   };
   root.querySelectorAll('[data-vote]').forEach(b=>b.onclick=async()=>{
@@ -144,7 +154,7 @@ function renderPlayer(){
     const iv=setInterval(()=>{rb.textContent=d20();},70);
     const [r]=await Promise.all([api('roll',{pid}),new Promise(z=>setTimeout(z,900))]);
     clearInterval(iv);rolling=false;
-    if(r.me){S={...S,me:r.me};try{navigator.vibrate&&navigator.vibrate(r.me.r===20?[80,40,80,40,200]:60)}catch(e){}}
+    if(r.me){S={...S,me:r.me};try{navigator.vibrate&&navigator.vibrate(r.me.r===20?2000:60)}catch(e){}}
     renderPlayer();
   };
   updatePlayerLive();
@@ -298,12 +308,12 @@ function dieHtml(x,tag,drop){
     <div class="dface"><span class="num">${x.r}</span>${md?`<em>${sgn(md)}</em>`:''}</div><div class="dname">${x.c?cls(x.c).ic+' ':'🎲 '}${esc(x.n)}${x.lk?' 🍀':''}${x.st>=2?' 🔥':x.cd>=2?' 🧊':''}</div></div>`;
 }
 /* ---- guild roster on the vote screen: who has voted (never what), with hearts ---- */
-const rosterCard=p=>`<div class="rcard${p.voted?' done':''}${p.out?' frz':''}" data-id="${esc(p.id||p.n)}">${portrait(p.c,'pr')}<div class="rb"><div class="rn">${cls(p.c)?cls(p.c).ic+' ':''}${esc(p.n)}</div><div class="rh">${p.out?'🧊 frozen spirit':hearts(p.hp,p.max)}</div></div><div class="rv">${p.voted?'✓':'…'}</div></div>`;
+const rosterCard=p=>`<div class="ros${p.voted?' done':''}${p.out?' frz':''}" data-id="${esc(p.id||p.n)}">${portrait(p.c,'pr',p.a)}<div class="rosb"><div class="rosn">${cls(p.c)?cls(p.c).ic+' ':''}${esc(p.n)}</div><div class="rosh">${p.out?'🧊 frozen spirit':hearts(p.hp,p.max)}</div></div><div class="rosv">${p.voted?'✓':'…'}</div></div>`;
 const rosterHtml=()=>(S.players||[]).map(rosterCard).join('');
 function updateRoster(){
   const g=$('#roster');if(!g)return;const ps=S.players||[];
   if(g.children.length!==ps.length||ps.some((p,i)=>g.children[i].dataset.id!==(p.id||p.n))){g.innerHTML=rosterHtml();return;}
-  ps.forEach((p,i)=>{const c=g.children[i];if(c.classList.contains('done')!==!!p.voted){c.classList.toggle('done',!!p.voted);c.querySelector('.rv').textContent=p.voted?'✓':'…';if(p.voted){c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');}}});
+  ps.forEach((p,i)=>{const c=g.children[i];if(c.classList.contains('done')!==!!p.voted){c.classList.toggle('done',!!p.voted);c.querySelector('.rosv').textContent=p.voted?'✓':'…';if(p.voted){c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');}}});
 }
 /* ---- the Frost King reacts to every result ---- */
 function reactHtml(tier){
@@ -338,7 +348,7 @@ let frostSeen=new Map(),frostSeenKey='';
 function frostCard(e){
   const st=e.fell?'fell':e.hit?'hit':e.saved?'saved':e.wait?'wait':e.r!=null?'rolled':'pending';
   const msg={fell:'🧊 '+tf('frozenN'),hit:'−1 ❤️',saved:'✨ '+tf('savedN'),wait:'🍀 …',rolled:'…',pending:'❄️ '+tf('frostWait')}[st];
-  return `<div class="fc ${st}" data-id="${esc(e.id)}"><div class="fcp">${portrait(e.c,'pf')}</div><div class="fcb"><div class="fcn">${cls(e.c)?cls(e.c).ic+' ':''}${esc(e.n)}</div>
+  return `<div class="fc ${st}" data-id="${esc(e.id)}"><div class="fcp">${portrait(e.c,'pf',e.a)}</div><div class="fcb"><div class="fcn">${cls(e.c)?cls(e.c).ic+' ':''}${esc(e.n)}</div>
     <div class="fch">${hearts(e.hp,e.max)}</div><div class="fcs">${esc(msg)}${e.lk?` <span class="muted">🍀×${e.lk}</span>`:''}</div></div><div class="fcr num">${e.r!=null?e.r:'?'}</div></div>`;
 }
 function updateFrost(){
@@ -366,7 +376,7 @@ function updateRescue(){
   const avg=Math.round((RL.sum+R.pts)/RL.n*100)/100;
   setDuel(avg,RL.dc);
   const m=$('#dMarker');if(m){m.classList.remove('jit');void m.offsetWidth;m.classList.add('jit');}
-  const need=$('#rNeed');if(need){need.innerHTML=R.need>0?`${bki('rescueNeed')}: <b class="num">${R.need}</b> ${bki('rescuePts')}`:`<span class="t-success">${bki('rescued')}</span>`;}
+  const need=$('#rNeed');if(need){need.innerHTML=R.need>0?`${bki('rescueNeed')}: <b class="num">${R.need}</b> ${R.need===1?'point':bki('rescuePts')}`:`<span class="t-success">${bki('rescued')}</span>`;}
   const pts=$('#rPts');if(pts)pts.textContent='+'+R.pts;
   const gv=$('#rGivers');if(gv)gv.innerHTML=(R.givers||[]).map(g=>`<span class="chip"><span>${cls(g.c)?cls(g.c).ic:''}</span><span class="nm">${esc(g.n)}</span><span class="r num">+${g.pts}</span></span>`).join('');
   const ps=S.players||[],ad=$('#allDone');if(ad)ad.hidden=!(ps.length&&ps.every(p=>p.done))||R.need===0;
@@ -459,7 +469,7 @@ function renderHost(){
   const stage=$('#hostStage');
   const sig=[S.runId,S.phase,S.scene,S.winner,drum?'drum':''].join('|');
   const live={vote:updateVote,roll:updateRoll,rescue:updateRescue,frost:updateFrost}[S.phase];
-  if((live||drum||S.phase==='awards'||S.phase==='story'||S.phase==='rules')&&stage.dataset.sig===sig){if(live)live();renderDm();return;}
+  if((live||drum||['awards','story','rules','result','intro','ending'].includes(S.phase))&&stage.dataset.sig===sig){if(live)live();renderDm();return;}
   if(S.phase==='awards')awardsRecv=Date.now();
   let h='';
   switch(S.phase){
@@ -483,7 +493,7 @@ function renderHost(){
     case 'vote':
       h=`<div class="stage"><div class="left">${head}<div class="callout">${bks('voteOnPhones')}</div>
         <div class="bigcount"><span class="num" id="vCount"></span> <span>${bki('votesCast')}</span> <span class="timer js-timer"></span></div><div class="alldone" id="allDone" hidden>${bks('allVoted')}</div>
-        <div class="roster"><div class="eyebrow">⚔️ The guild <span class="muted">· ✓ = voted, choices stay secret</span></div><div class="rgrid" id="roster">${rosterHtml()}</div></div></div>
+        <div class="roster"><div class="eyebrow">⚔️ The guild <span class="muted">· ✓ = voted, choices stay secret</span></div><div class="rosgrid" id="roster">${rosterHtml()}</div></div></div>
         <div class="right vrace">${art(sc.id,'small')}${sc.o.map((o,i)=>`<div class="vrow vrow-l" data-i="${i}"><span class="vletter">${String.fromCharCode(65+i)}</span>
           <div class="vmid"><span class="vttl">${BS(o.fi.t,o.en.t)}</span><div class="vbar"><i style="width:0%"></i></div></div><span class="vcnt num">0</span></div>`).join('')}</div></div>`;break;
     case 'roll':
@@ -560,7 +570,7 @@ function renderHost(){
         <div class="awic">${AWI[a.k]||'🏅'}</div><div class="awtx"><span class="t">${bki('aw_'+a.k)}</span><span class="w">${a.c&&cls(a.c)?cls(a.c).ic+' ':''}${esc(a.n)}</span><span class="ax">${awVal(a)}</span></div></div></div>`;
       const max=Math.max(1,...st.map(p=>p.pts));
       h=`<div class="awstage"><div class="awleft"><div class="awhead"><div class="eyebrow">${BI(e.fi.t,e.en.t)}</div><h2 class="stitle awtitle">${bks('awards')}</h2></div>
-        <div class="awgrid">${regs.map(card).join('')}</div>
+        <div class="awgrid">${regs.map((a,i)=>{const r=regs.length%3,last=regs.length-r;const span=i>=last&&r?(r===1?6:3):2;return card(a,i).replace('<div class="awc"',`<div class="awc" data-span="${span}"`).replace('style="--d:',`style="grid-column:span ${span};--d:`);}).join('')}</div>
         ${mvp?`<div class="mvpb" style="--d0:${(mvpAt-2.6-elapsed).toFixed(2)}s;--d:${(mvpAt-elapsed).toFixed(2)}s"><div class="mvpq">👑 ${bks('mvpSuspense')}</div>
           <div class="mvpf"><span class="mvpcrown">👑</span><div class="awtx"><span class="t">${bki('aw_mvp')}</span><span class="w">${mvp.c&&cls(mvp.c)?cls(mvp.c).ic+' ':''}${esc(mvp.n)}</span><span class="ax">${awVal(mvp)}</span></div></div></div>`:''}</div>
         <aside class="awstats"><div class="eyebrow">${bki('statsTitle')}</div>

@@ -224,7 +224,7 @@ function finalizeRoll() {
   H.frost = null;
   if (need > 0) {
     const list = totals.filter(x => x.phone && x.tot < sc.dc).map(x => players.get(x.pid)).filter(p => p && p.n && !p.out)
-      .map(p => ({ pid: p.pid, id: p.pub, n: p.n, c: p.c, r: null, done: false, wait: false, hit: false, saved: false, fell: false, lk: 0 }));
+      .map(p => ({ pid: p.pid, id: p.pub, n: p.n, c: p.c, a: p.a || 'm', r: null, done: false, wait: false, hit: false, saved: false, fell: false, lk: 0 }));
     if (list.length) H.frost = { k: key(), tier, need, started: false, list };
   }
   for (const x of totals) {
@@ -279,16 +279,16 @@ function publicState() {
     rescue: H.phase === 'rescue' && H.rescue ? { pts: H.rescue.pts, target: H.rescue.target, thr: H.rescue.thr, need: rescueNeed(),
       givers: Object.values(H.rescue.givers).sort((a, b) => b.pts - a.pts).slice(0, 12) } : null,
     left: Math.max(0, H.deadline - Date.now()), ending: H.ending, awards: H.awards, stats: (H.phase === 'awards' || H.phase === 'story') ? H.stats : null, storyMs: H.phase === 'story' ? Date.now() - H.storyAt : 0, iv: IMGV, reveal: H.reveal || 0, guild: H.guild, lastRolls: H.lastRolls, log: H.log,
-    players: listed().map(p => ({ id: p.pub, n: p.n, c: p.c, voted: !!(p.vote && p.vote.k === k), r: p.roll && p.roll.k === k ? p.roll.r : null, rd: rollDone(p, k), lk: p.roll && p.roll.k === k ? p.roll.lk || 0 : 0,
+    players: listed().map(p => ({ id: p.pub, n: p.n, c: p.c, a: p.a || 'm', voted: !!(p.vote && p.vote.k === k), r: p.roll && p.roll.k === k ? p.roll.r : null, rd: rollDone(p, k), lk: p.roll && p.roll.k === k ? p.roll.lk || 0 : 0,
       st: p.streak, cd: p.cold, done: p.done === k, hp: hpOf(p), max: maxHp(p), luck: luckOf(p), out: !!p.out })),
     frost: H.frost && (H.phase === 'frost' || H.phase === 'result') ? { need: H.frost.need, tier: H.frost.tier, started: H.frost.started, all: frostAllDone(),
-      list: H.frost.list.map(e => { const p = players.get(e.pid); return { id: e.id, n: e.n, c: e.c, r: e.r, done: e.done, wait: e.wait, hit: e.hit, saved: e.saved, fell: e.fell, lk: e.lk, auto: !!e.auto, at: e.at || 0, hp: p ? hpOf(p) : 0, max: p ? maxHp(p) : 0 }; }) } : null,
+      list: H.frost.list.map(e => { const p = players.get(e.pid); return { id: e.id, n: e.n, c: e.c, a: e.a || 'm', r: e.r, done: e.done, wait: e.wait, hit: e.hit, saved: e.saved, fell: e.fell, lk: e.lk, auto: !!e.auto, at: e.at || 0, hp: p ? hpOf(p) : 0, max: p ? maxHp(p) : 0 }; }) } : null,
   };
 }
 function meOf(pid) {
   const p = players.get(pid); if (!p || !p.n) return null; const k = key();
   const fe = H.frost && H.frost.started ? H.frost.list.find(e => e.pid === pid) : null;
-  return { n: p.n, c: p.c, v: p.vote && p.vote.k === k ? p.vote.v : -1, r: p.roll && p.roll.k === k ? p.roll.r : null, rd: rollDone(p, k), rlk: p.roll && p.roll.k === k ? p.roll.lk || 0 : 0,
+  return { n: p.n, c: p.c, a: p.a || 'm', v: p.vote && p.vote.k === k ? p.vote.v : -1, r: p.roll && p.roll.k === k ? p.roll.r : null, rd: rollDone(p, k), rlk: p.roll && p.roll.k === k ? p.roll.lk || 0 : 0,
     coins: p.coins, insp: p.insp, st: p.streak, cd: p.cold, given: p.given, loot: p.loot && p.loot.k === k ? p.loot : null, done: p.done === k,
     hp: hpOf(p), max: maxHp(p), luck: luckOf(p), out: !!p.out, fell: p.fell,
     frost: H.phase === 'frost' && H.frost ? (fe ? { need: H.frost.need, tier: H.frost.tier, r: fe.r, done: fe.done, wait: fe.wait, hit: fe.hit, saved: fe.saved, fell: fe.fell, lk: fe.lk } : { safe: true, need: H.frost.need }) : null };
@@ -389,6 +389,7 @@ const server = http.createServer(async (req, res) => {
       // once the adventure has started, a hero keeps their class (and so their hit points and Yule Luck)
       if (H.phase !== 'lobby' && p.lockRun === H.runId && p.lockC) b.c = p.lockC;
       if (H.phase !== 'lobby' && p.lockRun !== H.runId) { p.lockC = b.c; p.lockRun = H.runId; }
+      p.a = b.a === 'f' ? 'f' : 'm'; // which of the class's two portraits the hero picked
       const taken = x => [...players.values()].some(q => q !== p && q.n && q.n.toLowerCase() === x.toLowerCase());
       if (taken(n2)) { const base = Array.from(n2).slice(0, 15).join('').trim(); let i = 2; while (taken(base + ' ' + i)) i++; n2 = base + ' ' + i; }
       p.n = n2; p.c = b.c; broadcast(); return json(res, 200, { ok: true, me: meOf(p.pid) });
