@@ -216,7 +216,7 @@ const levelOf=xp=>{let l=1;for(let i=1;i<LEVELS.length;i++)if(xp>=LEVELS[i])l=i+
 // XP rewards the guild's result, your own heroics and teamwork (gold and inspiration only follow the dice)
 const XPV={tier:{legendary:3,success:2,partial:2,fail:1,severe:1},beat:2,nat20:2,save:1,give:1,revive:3};
 const ITEMS=[
- {id:'potion', ic:'🧪',en:'Healing Potion',       d:'Drink it at once: +1 ❤️ (never above your max). One per visit.',price:18,step:4,use:'hp'},
+ {id:'potion', ic:'🧪',en:'Healing Potion',       d:'Drink it at once: +1 ❤️ (never above your max). One per visit.',price:18,step:6,use:'hp'},
  {id:'pearl',  ic:'🫧',en:'Pearl of Power',       d:'+1 🍀 Yule Luck (never above your max).',price:12,step:6,use:'luck'},
  {id:'heroism',ic:'⚔️',en:'Potion of Heroism',    d:'+3 on your next task roll.',price:10,step:5,use:'hero'},
  {id:'shield', ic:'💙',en:'Cloak of Protection',  d:'A shield heart 💙 that takes the next frostbite for you.',price:20,use:'shield'},
