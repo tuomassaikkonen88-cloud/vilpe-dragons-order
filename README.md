@@ -6,7 +6,7 @@ Players join on their phones (no accounts); the Dungeon Master runs the big scre
 - Players: open `/` (or scan the QR code on the big screen)
 - Dungeon Master / big screen: open `/host?key=<HOST_KEY>`
 
-New in this edition: hit points (3–5 per class), frostbite saves after partial or failed scenes,
+New in this edition: 12 scenes, hit points (3–5 per class), frostbite saves after partial or failed scenes,
 Yule Luck rerolls for the fragile classes, and frozen heroes who can still vote.
 Art: PixelLab. Music and sound effects: ElevenLabs.
 

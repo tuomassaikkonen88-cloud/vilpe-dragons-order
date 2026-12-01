@@ -12,8 +12,8 @@ const CLASSES=[
 ];
 const TAGS={might:{en:'Might'},scout:{en:'Scouting'},charm:{en:'Charm'},cunning:{en:'Cunning'},arcane:{en:'Arcane'},craft:{en:'Craft'}};
 const SCENES=[
-{dc:12,
- en:{t:"The Frost King's Order",n:"A week before Yule at the VILPE USA guildhall in Mason. The coffee is hot, the snow is falling and the team is arguing about the office playlist, when every window frosts over at once. Ducking under the door frame steps Hrimbeard, herald of the Frost King, with a beard made of icicles. His order scroll unrolls across the floor, out the door and into the parking lot. The Frost King's Ice Palace is sweating: a thousand feast-hall kitchens fill it with steam, the steam freezes in the roof, and every night icicles rain down on the royal guests. His Majesty wants 10,000 VILPE Sense sensors on the palace roof before Yule Eve, and he is known to turn late suppliers into very decorative statues. How does the guild answer?"},
+{dc:12,id:'scene1',
+ en:{t:"The Frost King's Order",n:"A week before Yule at the VILPE USA guildhall in Masonhold, deep in the Buckeye Vale. The coffee is hot, the snow is falling and the team is arguing about the office playlist, when every window frosts over at once. Ducking under the door frame steps Hrimbeard, herald of the Frost King, with a beard made of icicles. His order scroll unrolls across the floor, out the door and into the parking lot. The Frost King's Ice Palace is sweating: a thousand feast-hall kitchens fill it with steam, the steam freezes in the roof, and every night icicles rain down on the royal guests. His Majesty wants 10,000 VILPE Sense sensors on the palace roof before Yule Eve, and he is known to turn late suppliers into very decorative statues. How does the guild answer?"},
  o:[
   {tag:'charm',win:{g:0,v:0,m:15},lose:{g:0,v:0,m:-10},
    en:{t:"Accept with a dazzling sales pitch",w:"The herald thaws by a full degree. Nobody has ever called his king a strategic key account before. He signs the order with an icicle, and it only drips a little.",l:"The pitch includes the words synergy, leverage and ice-breaker. The herald freezes the brochure solid, and the presenter's coffee with it. The order still stands, but the Frost King will hear about this."}},
@@ -22,8 +22,18 @@ const SCENES=[
   {tag:'arcane',win:{g:50,v:0,m:10},lose:{g:-20,v:0,m:-5},
    en:{t:"Scan the palace with the VILPE Sense crystal",w:"The crystal glows blue: humidity 97 percent, roof deck soaked, icicles forming indoors at four per minute. The herald is moved that someone finally measured his king's problem, and he pays a generous deposit on the spot.",l:"The crystal connects to the wrong palace and streams a snow troll's sauna. Live. On the big screen. The herald is not amused, and the Sensor Sorcerer is asked to stay after the meeting."}}
  ]},
-{dc:13,
- en:{t:"The Trial of the Seal",n:"No enchanted device may enter a royal palace in the New Land without the Seal of the Underwriters. Their lodge is a fortress of paperwork. Its examiners have tested the guild's sensors with fire, frost, lightning and one very angry goat, and they do not hurry for anyone. The order is due by Yule. The lodge's standard waiting time is eventually. Without the Seal, not a single sensor may touch the palace roof. How does the guild win the Seal in time?"},
+{id:'scene-sea',dc:13,
+ en:{t:"Crossing the Grey Sea",n:"The first sensors for the palace are already built, far away in the Old Northern Workshop. Two thousand of them are packed into crates and loaded onto the good ship Northern Gust, bound for the New Land. Three days out, a winter storm rolls in, and out of the waves rises a sea serpent the size of a church tower. It wraps itself around the hull and takes a very keen interest in the cargo. How does the guild get the sensors across?"},
+ o:[
+  {tag:'might',win:{g:0,v:1000,m:0},lose:{g:-20,v:0,m:-5},
+   en:{t:"Fight off the serpent with oars and harpoons",w:"The paladins and dwarves line the rails and give the serpent the beating of its life. It lets go and sulks off into the deep, and the Northern Gust sails into harbour with every crate intact. Captain Grimtoll, the harbour master, is so impressed that he waives his toll.",l:"The serpent loses the fight, but not before it swallows half the crates as a souvenir. Somewhere at the bottom of the Grey Sea, a very confused serpent now reports its own humidity."}},
+  {tag:'charm',win:{g:0,v:750,m:5},lose:{g:0,v:0,m:-5},
+   en:{t:"Sing the serpent a sea shanty",w:"The bard climbs the rigging and starts a sea shanty. The whole crew joins in, the serpent sways along, and by the fifth verse it is gently nudging the ship towards harbour. Word of the singing ship reaches the Ice Palace before the cargo does.",l:"The bard starts the shanty in the wrong key. The serpent covers its ears, thrashes about and sends a good part of the cargo into the waves. The crew agrees never to speak of the second verse."}},
+  {tag:'cunning',win:{g:20,v:1000,m:0},lose:{g:-20,v:0,m:-5},
+   en:{t:"Throw a decoy crate overboard and slip away",w:"The rogues fill an empty crate with herring, paint a big snowflake on it and heave it overboard. The serpent dives after it, and the Northern Gust slips away into the fog. Captain Grimtoll at the harbour charges his toll anyway, but only a small one.",l:"The decoy works too well: in the dark, the rogues throw a real crate of sensors overboard and keep the herring. The serpent is delighted. The Frost King, less so."}}
+ ]},
+{dc:13,id:'scene2',
+ en:{t:"The Trial of the Seal",n:"No enchanted device may enter a royal palace in the New Land without the Seal of the Underwriters. Their lodge is a fortress of paperwork. Its examiners have tested the guild's sensors with fire, frost, lightning and one very angry goat, and they do not hurry for anyone. Worse, the guild's test report has gone missing somewhere in the lodge's endless archive. The order is due by Yule. The lodge's standard waiting time is eventually. Without the Seal, not a single sensor may touch the palace roof. How does the guild win the Seal in time?"},
  o:[
   {tag:'cunning',win:{g:60,v:0,m:0},lose:{g:-40,v:-1500,m:0},
    en:{t:"Find a loophole in the 900-page rulebook",w:"Page 612, footnote 9: devices delivered to royalty during the Yule season may be examined in the field. The examiners grumble, pack their goat and ride north with the guild. The Seal is stamped on the palace roof itself.",l:"The loophole on page 612 is closed by an amendment on page 613, which refers back to page 1. The guild spends the night in the archive, and the first wagons leave without their paperwork and are turned back at the border."}},
@@ -32,8 +42,8 @@ const SCENES=[
   {tag:'scout',win:{g:20,v:500,m:0},lose:{g:0,v:-2000,m:0},
    en:{t:"Track down the lost test report",w:"The test report was filed under S for Sensors, probably fine. The rangers find it in record time, along with a goat that went missing in 1987. The examiners are so grateful for the goat that they fast-track everything.",l:"The rangers search every shelf in the lodge and find the report at dawn, in the outbox, where it had been all along. The examiners send the guild back to the end of the queue."}}
  ]},
-{dc:13,
- en:{t:"The Wandering Forge",n:"The Sense sensors are forged far across the sea, in the old Northern Workshop. But ten thousand sensors will never cross the ocean before Yule. The guild needs its own forge here in the New Land, and it needs it now. The scouts have marked ten possible sites on the map: an old mill, an abandoned castle, a suspicious cave and seven very similar-looking warehouses, each with about 55,000 square feet of potential. How does the guild get a forge running in time?"},
+{dc:13,id:'scene3',
+ en:{t:"The Wandering Forge",n:"The first sensors made it across the Grey Sea, but the Old Northern Workshop is already working day and night, and ships alone will never carry ten thousand before Yule. The guild needs its own forge here in the New Land, and it needs it now. The scouts have marked ten possible sites on the map: an old mill, an abandoned castle, a suspicious cave and seven very similar-looking warehouses, each with about 55,000 square feet of potential. How does the guild get a forge running in time?"},
  o:[
   {tag:'craft',win:{g:0,v:6500,m:0},lose:{g:-30,v:1500,m:0},
    en:{t:"Raise the forge with your own hands",w:"The Forge Dwarves pick the best site, roll up their sleeves and build a forge in a single night. By morning the first sensors roll off the line, perfectly calibrated and still warm. Somewhere, a site selection consultant weeps with joy.",l:"The forge is built, but on the wrong site: the suspicious cave, which belongs to a family of bears who would like it back. Production starts late and in small batches, while the bears supervise."}},
@@ -42,17 +52,27 @@ const SCENES=[
   {tag:'arcane',win:{g:0,v:7500,m:0},lose:{g:0,v:500,m:-10},
    en:{t:"Summon a sensor-forging golem",w:"The Sensor Sorcerers draw the runes, and a great clay golem awakens and forges sensors at a frightening pace. It never sleeps, never complains and only asks for a firmware update once a week.",l:"The golem awakens, looks around and decides it would rather be an artist. It makes three exquisite sensors and a sculpture of the Frost King that is not flattering. The king hears about the sculpture."}}
  ]},
-{dc:13,
- en:{t:"The Lone Star Outpost",n:"Before any sensor goes north, it must be tested where the weather is at its worst, and in the New Land that means the scorching south. The guild's brand-new Mission Critical outpost near Dallas-Fort Worth is barely a week old: one desk, one coffee machine and one very large hat. Now a whole wagon train of sensors has arrived in a Texas heatwave. The poor things have never felt the sun before, and they are reporting MELTDOWN in every direction. The Frost King's inspectors arrive tomorrow. What does the guild do?"},
+{id:'scene-fellowship',dc:13,
+ en:{t:"Raising the Fellowship",n:"Ten thousand sensors will not install themselves, and the guild in Masonhold is only a handful of heroes strong. Notices go up across the New Land: on the sunny Golden Coast, in the Peach Kingdom and across the Lone Star Reach. Heroes wanted: must not be afraid of heights, ice or Frost Kings. By morning a queue of hopefuls stretches around the guildhall: surfers, peach farmers, cowboys and one man who insists he is a wizard. The guild has one day to pick its crews. How does it find the right people?"},
+ o:[
+  {tag:'charm',win:{g:0,v:500,m:5},lose:{g:-30,v:-1000,m:0},
+   en:{t:"Give a rousing speech at the hiring fair",w:"The Sales Bard climbs onto a barrel and talks about the palace, the mission and the dental plan. By the end half the queue is cheering, and the best roofers in the New Land sign up on the spot.",l:"The speech is so rousing that everyone signs up, including the man who thinks he is a wizard. He is not a wizard. He spends the week setting the practice roof on fire."}},
+  {tag:'arcane',win:{g:0,v:500,m:0},lose:{g:-40,v:-1000,m:-5},
+   en:{t:"Send enchanted job scrolls across the land",w:"The Sensor Sorcerers enchant the job scrolls to find people who love roofs, climbing and cold weather. Three excellent crews arrive by noon: one from the Golden Coast, one from the Peach Kingdom and one from the Lone Star Reach.",l:"The enchanted scrolls fly to everyone who has ever looked at a roof. The guildhall receives four thousand applications, two marriage proposals and a very angry letter from a pigeon."}},
+  {tag:'craft',win:{g:0,v:750,m:0},lose:{g:0,v:-1500,m:0},
+   en:{t:"Hold a hands-on tryout on a practice roof",w:"The dwarves build a practice roof in the square and ask every candidate to install one sensor. The best stand out within minutes. The guild hires a dozen crews and buys everyone else hot cocoa.",l:"The practice roof collapses under eighty candidates and three dwarves. Nobody is hurt, but the day is lost, and the best roofer goes home to the Golden Coast in a huff."}}
+ ]},
+{dc:13,id:'scene4',
+ en:{t:"The Lone Star Outpost",n:"Before any sensor goes north, it must be tested where the weather is at its worst, and in the New Land that means the scorching south. The guild's brand-new Mission Critical outpost between the Twin Forts of Dalhallow and Fort Wyrth is barely a week old: one desk, one coffee machine and one very large hat. Now a whole wagon train of sensors has arrived in a Lone Star heatwave. The poor things have never felt the sun before, and they are reporting MELTDOWN in every direction. The Frost King's inspectors arrive tomorrow. What does the guild do?"},
  o:[
   {tag:'craft',win:{g:0,v:1500,m:0},lose:{g:-20,v:-2000,m:0},
-   en:{t:"Recalibrate every sensor by hand",w:"The dwarves set up a workbench in the shade of the water tower and recalibrate every sensor one by one with tiny screwdrivers. By sunset the sensors are calm, accurate and wearing tiny hats.",l:"The recalibration works, but nobody notes which sensors are already done. Half the batch is calibrated twice and now reports the weather in Finland."}},
+   en:{t:"Recalibrate every sensor by hand",w:"The dwarves set up a workbench in the shade of the water tower and recalibrate every sensor one by one with tiny screwdrivers. By sunset the sensors are calm, accurate and wearing tiny hats.",l:"The recalibration works, but nobody notes which sensors are already done. Half the batch is calibrated twice and now reports the weather back in the Old North."}},
   {tag:'charm',win:{g:0,v:1000,m:10},lose:{g:0,v:-1500,m:-5},
-   en:{t:"Ask the locals for Texas hospitality",w:"A rancher called Big Earl hears about the guild's trouble and lends his barn, his air conditioning and his entire family. The sensors cool down, and the inspectors leave with barbecue and a glowing report.",l:"Texas hospitality is generous. Very generous. The guild is invited to a barbecue, a rodeo and a cousin's wedding, and nobody manages to say no. The sensors wait in the sun."}},
+   en:{t:"Ask the locals for Lone Star hospitality",w:"A rancher called Big Earl hears about the guild's trouble and lends his barn, his air conditioning and his entire family. The sensors cool down, and the inspectors leave with barbecue and a glowing report.",l:"Lone Star hospitality is generous. Very generous. The guild is invited to a barbecue, a rodeo and a cousin's wedding, and nobody manages to say no. The sensors wait in the sun."}},
   {tag:'cunning',win:{g:0,v:1500,m:0},lose:{g:0,v:-2500,m:0},
-   en:{t:"Run every test at 2 a.m.",w:"The rogues move every test to two in the morning, when Texas briefly remembers what cool air is. The sensors pass with flying colours, and nobody has to explain the schedule to the inspectors.",l:"The 2 a.m. plan works perfectly, until the guild learns that 2 a.m. is when the local armadillos hold their meetings. Test racks are knocked over and several sensors are carried off into the night."}}
+   en:{t:"Run every test at 2 a.m.",w:"The rogues move every test to two in the morning, when the Lone Star Reach briefly remembers what cool air is. The sensors pass with flying colours, and nobody has to explain the schedule to the inspectors.",l:"The 2 a.m. plan works perfectly, until the guild learns that 2 a.m. is when the local armadillos hold their meetings. Test racks are knocked over and several sensors are carried off into the night."}}
  ]},
-{dc:13,
+{dc:13,id:'scene5',
  en:{t:"The Crystal Vaults",n:"Beneath the Ice Palace lie the Crystal Vaults, where the Frost King's Thinking Crystals hum day and night. They hold the kingdom's records, the guest lists and the royal gingerbread recipe, and they must never, ever stop. Not for a second. The sensors have to go into the roof right above them. The vault keepers refuse to let anything new touch their crystal network, and the head keeper has a clipboard and no sense of humour. How does the guild install sensors over a vault that can never stop?"},
  o:[
   {tag:'might',win:{g:30,v:4000,m:0},lose:{g:0,v:-1000,m:0},
@@ -60,19 +80,19 @@ const SCENES=[
   {tag:'scout',win:{g:0,v:4500,m:0},lose:{g:0,v:500,m:0},
    en:{t:"Map every leak path above the vaults first",w:"The rangers crawl the roof spaces with lanterns and chalk and map every seam and drip path. With the map in hand, each sensor goes exactly where it matters, one for every 150 to 400 square feet. Fast, precise and textbook.",l:"The map is beautiful, detailed and colour-coded. It also takes all night to draw. Only a handful of sensors go in before dawn."}},
   {tag:'cunning',win:{g:40,v:3500,m:10},lose:{g:-50,v:0,m:0},
-   en:{t:"Keep the sensors off the crystal network",w:"The rogues reveal the trick: the guild's base stations talk to the sky through their own cellular ravens and never touch the crystal network at all. The head keeper checks twice, then three times, then signs the approval with a trembling hand. Installation flies.",l:"The cellular ravens work perfectly, until one of them flies into the vault and perches on a Thinking Crystal. Getting it out takes three hours, a ladder and a great deal of birdseed."}}
+   en:{t:"Show the keepers the sensors don't need their network",w:"The rogues reveal the trick: the guild's base stations talk to the sky through their own cellular ravens and never touch the crystal network at all. The head keeper checks twice, then three times, then signs the approval with a trembling hand. Installation flies.",l:"The cellular ravens work perfectly, until one of them flies into the vault and perches on a Thinking Crystal. Getting it out takes three hours, a ladder and a great deal of birdseed."}}
  ]},
-{dc:14,
- en:{t:"The Great Conclave",n:"A snowy owl brings news: the Great Conclave of Roof Sages is gathering in San Antonio, and the Frost King's chancellor will be there. So will the Brotherhood of the Electric Probe, the guild's oldest rival. Their method is ancient: wait for the roof to leak, flood it with water, then poke it with long electric probes until something buzzes. They call VILPE's sensors a passing fad and want the palace contract for themselves. If the chancellor believes them, the whole order could melt away. How does the guild respond?"},
+{dc:14,id:'scene6',
+ en:{t:"The Great Conclave",n:"A snowy owl brings news: the Great Conclave of Roof Sages is gathering in the mission city of San Alamo, and the Frost King's chancellor will be there. So will the Brotherhood of the Electric Probe, the guild's oldest rival. Their method is ancient: wait for the roof to leak, flood it with water, then poke it with long electric probes until something buzzes. They call VILPE's sensors a passing fad and want the palace contract for themselves. If the chancellor believes them, the whole order could melt away. How does the guild respond?"},
  o:[
   {tag:'scout',win:{g:0,v:0,m:15},lose:{g:0,v:0,m:-15},
-   en:{t:"Show the chancellor their soggy track record",w:"The rangers ride ahead and come back with proof: a list of every roof the Brotherhood probed last winter, and the buckets still standing under them. The chancellor reads it twice, then politely asks the Brotherhood to leave the buffet.",l:"The rangers take the scenic route through the Hill Country and arrive just as the Brotherhood's presentation reaches slide 47. The chancellor is nodding along."}},
+   en:{t:"Show the chancellor the Brotherhood's soggy track record",w:"The rangers ride ahead and come back with proof: a list of every roof the Brotherhood probed last winter, and the buckets still standing under them. The chancellor reads it twice, then politely asks the Brotherhood to leave the buffet.",l:"The rangers take the scenic route through the rolling hills and arrive just as the Brotherhood's presentation reaches slide 47. The chancellor is nodding along."}},
   {tag:'might',win:{g:80,v:0,m:10},lose:{g:-30,v:0,m:-10},
-   en:{t:"Challenge their champion to a ladder race",w:"Two champions, two ladders, one icy roof. The guild's champion reaches the ridge while the Brotherhood's champion is still untangling his probe cables. The Conclave cheers, and the chancellor pays a bonus for the entertainment.",l:"Both champions slip on the same patch of ice and slide gracefully into the Conclave's punch bowl. The Brotherhood uses the confusion to corner the chancellor."}},
+   en:{t:"Challenge the Brotherhood's champion to a ladder race",w:"Two champions, two ladders, one icy roof. The guild's champion reaches the ridge while the Brotherhood's champion is still untangling his probe cables. The Conclave cheers, and the chancellor pays a bonus for the entertainment.",l:"Both champions slip on the same patch of ice and slide gracefully into the Conclave's punch bowl. The Brotherhood uses the confusion to corner the chancellor."}},
   {tag:'craft',win:{g:0,v:0,m:20},lose:{g:0,v:0,m:-15},
-   en:{t:"Run a side-by-side test",w:"The dwarves build two identical roofs and pour a bucket of water into each. The VILPE sensors report the leak within minutes, straight to a phone, for less coin than the Brotherhood's travel expenses. The Brotherhood is still unpacking its probes. The chancellor laughs so hard his crown slips.",l:"The test rig is built in a hurry, and the VILPE roof ends up upside down. The Brotherhood wins round one. The dwarves demand a rematch, but the damage is done."}}
+   en:{t:"Run a side-by-side leak test",w:"The dwarves build two identical roofs and pour a bucket of water into each. The VILPE sensors report the leak within minutes, straight to a phone, for less coin than the Brotherhood's travel expenses. The Brotherhood is still unpacking its probes. The chancellor laughs so hard his crown slips.",l:"The test rig is built in a hurry, and the VILPE roof ends up upside down. The Brotherhood wins round one. The dwarves demand a rematch, but the damage is done."}}
  ]},
-{dc:14,
+{dc:14,id:'scene7',
  en:{t:"The Weeping Seams",n:"The first sensors go live on the palace roof, and the dashboard lights up like a Christmas tree. Moisture everywhere! The roof is full of leaking T-joints, hundreds of them, weeping meltwater into the feast hall below. The palace roofers admit they would never have found them all by hand before spring. The great feast is two days away, and the sensors already installed are getting soaked. How does the guild stop the leaks?"},
  o:[
   {tag:'scout',win:{g:0,v:2000,m:10},lose:{g:0,v:-2000,m:0},
@@ -82,7 +102,17 @@ const SCENES=[
   {tag:'arcane',win:{g:0,v:1500,m:15},lose:{g:0,v:-1000,m:-10},
    en:{t:"Let the Sense crystal predict the next leak",w:"The Sensor Sorcerers read the humidity trends like tea leaves and send crews to each seam before it even starts to drip. The Frost King watches the dashboard over breakfast and asks if he can have the app.",l:"The crystal predicts the next leak with total confidence. It is right, but the leak is in the royal bathroom, during the royal bath. The king is not amused."}}
  ]},
-{dc:14,
+{id:'scene-fans',dc:14,
+ en:{t:"The Great Fans",n:"With the sensors live, the dashboard finally shows the Frost King where all the moisture comes from: steam from a thousand feast kitchens, rising into the roof every night. Your sensors tell me where it is wet, he rumbles. Now make it dry. The guild has just the thing: VILPE's humidity-control roof fans, which have kept roofs dry in the Old North for years. There is one small problem. In the New Land the fans are still waiting for their Seal from the Underwriters, and the examiners promise it any day now. The feast is in two days. What does the guild do?"},
+ o:[
+  {tag:'scout',win:{g:0,v:0,m:10},lose:{g:0,v:0,m:-15},
+   en:{t:"Ride to the Underwriters and fetch the Seal in person",w:"The rangers ride through the night, find the Grand Examiner at breakfast and wait politely until the stamp comes down. They are back on the palace roof by noon with the Seal, a receipt and a goat that followed them home.",l:"The rangers reach the lodge, only to hear that the Seal went to the palace by owl that morning. They ride back, the owl gets lost, and the fans spend two more days in their crates."}},
+  {tag:'arcane',win:{g:0,v:0,m:10},lose:{g:0,v:0,m:-15},
+   en:{t:"Show the king fans already running in the Old North",w:"The Sensor Sorcerers open the crystal and show the king live readings from roofs in the Old North, where the fans have been quietly drying roofs for years. He watches the humidity fall, nods slowly and agrees that the Seal is worth the wait.",l:"The crystal connects to the Old North at three in the morning, local time. The king spends ten minutes watching a dark roof and a sleeping owl, and is not convinced of anything."}},
+  {tag:'cunning',win:{g:50,v:0,m:10},lose:{g:-30,v:0,m:-15},
+   en:{t:"Get everything ready so the fans start the moment the Seal arrives",w:"The rogues plan every step: fans on the roof, wiring in place, crews on standby, all of it waiting for one stamp. When the Seal arrives the fans spin up within the hour, and the roof is drying before the king has finished his breakfast.",l:"Everything is ready, down to the last bolt, but the fans are mounted facing the wrong way. When the Seal arrives they blow the steam straight back into the feast hall. The king's soup develops a fog."}}
+ ]},
+{dc:14,id:'scene8',
  en:{t:"Blizzard on the Palace Roof",n:"It is Yule Eve, and the last sensors must go onto the highest towers of the Ice Palace. Just as the crews start to climb, a howling blizzard rolls down from the mountains. The wind can knock a dwarf off his feet, the towers are glazed with ice, and the feast begins at sunset. Somewhere below, the Frost King is pacing back and forth. How does the guild finish the job?"},
  o:[
   {tag:'might',win:{g:0,v:500,m:5},lose:{g:0,v:-2500,m:0},
@@ -92,7 +122,7 @@ const SCENES=[
   {tag:'craft',win:{g:0,v:500,m:0},lose:{g:0,v:-2500,m:0},
    en:{t:"Build a crane out of spare vent pipes",w:"The Forge Dwarves bolt spare VILPE vent pipes together into a magnificent crane and winch the crates straight up the towers. The Frost King looks out of his window, sees the crane and asks whether it is for sale.",l:"The crane works perfectly for the first ten crates. Then the wind catches it, and it spins slowly like a weathervane, scattering sensors all over the courtyard."}}
  ]},
-{dc:15,
+{dc:15,id:'scene9',
  en:{t:"The Frost King's Inspection",n:"The sun sets on Yule Eve, and the great feast is about to begin. The Frost King himself climbs onto the palace roof, twelve feet tall and crowned with icicles, and inspects the work with eyes like frozen lakes. Below, a nervous project manager clutches a checklist and tries to remember whether the warranty covers royal blizzards. The whole guild holds its breath. One last chance to win him over."},
  o:[
   {tag:'charm',win:{g:100,v:0,m:25},lose:{g:0,v:0,m:-20},
@@ -108,7 +138,7 @@ const ENDINGS={
  success:{en:{t:"Paid in Full",n:"Yule Eve finds all ten thousand sensors in place. The Frost King walks the length of the great hall twice, sniffing suspiciously, but the air is dry and the icicles have stopped falling. He grumbles that the delivery note was smudged, then pays the invoice in full, with only a little frost on the corners. On his way to the feast he asks for a brochure for a cousin down south with a mould problem. The guild sleighs home to sleep until New Year. Another satisfied customer for VILPE USA."}},
  short:{en:{t:"Almost to Spec",n:"When the feast begins, the Frost King counts. Then he counts again. The sensors that arrived are excellent, he admits, but a king knows exactly how many of anything he owns, and this is not ten thousand. One wing of the palace still drips, and a lone icicle lands in the gravy. He pays for what was delivered, keeps the deposit for the rest and books a follow-up installation for January, with a penalty clause written in frost. Not a disaster, but not VILPE spec either. The project manager is already drafting the root cause analysis."}},
  grumpy:{en:{t:"Grudgingly Paid",n:"Every one of the ten thousand sensors is in place, but the season has tested the Frost King's patience to the limit. Too many surprises, too many slideshows and far too much waiting. He inspects the roof in stony silence, finds nothing wrong, and is clearly annoyed about that too. He pays the invoice minus a hefty emotional damages fee and drops one small blizzard on the guild's parking lot for good measure. The order meets spec. The customer relationship does not."}},
- messy:{en:{t:"A Bit Frostbitten",n:"Yule Eve comes, and so does the reckoning. Too few sensors, too many surprises, and a king whose patience was thin to begin with. The Frost King roars once, mostly for effect, and every window in Mason frosts over. He pays half, demands a five-year service contract and insists that the Sense dashboard supervise every future delivery. The guild survives with slightly frozen eyebrows and a very long list of lessons learned. Not bad for one season's work. Not good either."}},
+ messy:{en:{t:"A Bit Frostbitten",n:"Yule Eve comes, and so does the reckoning. Too few sensors, too many surprises, and a king whose patience was thin to begin with. The Frost King roars once, mostly for effect, and every window in Masonhold frosts over. He pays half, demands a five-year service contract and insists that the Sense dashboard supervise every future delivery. The guild survives with slightly frozen eyebrows and a very long list of lessons learned. Not bad for one season's work. Not good either."}},
  disaster:{en:{t:"A Glorious Disaster",n:"The feast begins in disaster. Half the sensors are missing, the roof is still weeping, and the Frost King is not in the mood for excuses. Icicles rain onto the royal table, the gravy freezes solid, and the guild's sleighs are turned into ice sculptures. Very nice ice sculptures, to be fair. When the blizzard finally clears, the guild gathers in the snow and agrees on one thing: next year, the sensors go in before Thanksgiving."}},
 };
 const T={
@@ -159,8 +189,8 @@ const lootOf=(r,clsId)=>{if(r===1)return{c:0,i:0};const c=cls(clsId);let co=Math
 const streakMult=s=>s>=4?2:s>=2?1.5:1;
 // Frostbite save: after a partial, failed or collapsed scene, everyone whose own total missed the difficulty
 // rolls a d20 and must reach this number or lose 1 HP. Yule Luck rerolls keep the better die and can be stacked.
-// Tuned by simulation (10 players, Yule Luck 3/1/0 for 3/4/5 HP): ~5% of heroes fall per game, ~70% lose at least one heart.
-const FROST={partial:10,fail:13,severe:16};
+// Tuned by simulation for the 12-scene game (8–10 players, Yule Luck 3/1/0 for 3/4/5 HP): ~4–5% of heroes fall per game.
+const FROST={partial:7,fail:10,severe:13};
 const frostNeed=tier=>FROST[tier]||0;
 
 // ---- storyteller: builds the guild's chronicle from the game log ----
@@ -175,7 +205,7 @@ en:{unan:'The guild is unanimous: "{o}".',tie:'The guild is split down the middl
  crit1:'{n} rolls a natural 20!',critN:'{n} roll natural 20s!',fum1:'{n}, meanwhile, stumbles on a natural 1.',fumN:'{n}, meanwhile, stumble on natural 1s.',
  bit1:'The cold bites {n}.',bitN:'The cold bites {n}.',fell1:'{n} freezes solid!',fellN:'{n} freeze solid!',
  and:' and ',chap:'Chapter {i}',proT:'The Tale of the Guild',
- pro:'It was a week before Yule when {n} heroes gathered at the VILPE USA guildhall in Mason. None of them yet knew that before Yule Eve they would face the Frost King, a lodge of examiners, a Texas heatwave, the Brotherhood of the Electric Probe and, most terrifying of all, hundreds of leaking T-joints.',
+ pro:'It was a week before Yule when {n} heroes gathered at the VILPE USA guildhall in Masonhold. None of them yet knew that before Yule Eve they would face the Frost King, a sea serpent, a lodge of examiners, a Lone Star heatwave, the Brotherhood of the Electric Probe and, most terrifying of all, hundreds of leaking T-joints.',
  epiT:'Epilogue',epi:'When the Yule feast begins, the guild has installed {v} sensors, and the Frost King\'s mood is "{m}". From now on the tale is known as "{e}". Along the way there were {c20}, {c1}, {r} and {f}. The guild MVP is {mvp}.',
  fin:'But as every adventurer knows, it was never about the destination. It was about the journey, and the stories that will still be told next Yule.'}};
 const hashStr=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;};
@@ -230,6 +260,14 @@ const RULES={
  ],
  stake:{en:"📡 Sensors + 👑 the Frost King's mood = the ending. And watch your ❤️: the cold bites."}
 };
-const GAME={RULES,CLASSES,TAGS,SCENES,ENDINGS,T,cls,d20,rollTotal,tierOf,modOf,TIERS,lootOf,streakMult,storyOf,FROST,frostNeed};
+// what the Frost King says when a result lands (picked per scene so a replay doesn't repeat the same line)
+const REACT={
+ legendary:["Hmph. Even I could not have done that better. And I am a king.","Splendid! I may have to thaw my opinion of you.","Write this down, herald. No, carve it. In ice.","Magnificent. I feel a warm feeling. I do not like it, but I feel it."],
+ success:["Acceptable. Very acceptable. Do not let it go to your heads.","Good. My icicles approve.","Carry on. Warmly. Well, coolly.","That is how we do things in the north. Precisely and on time."],
+ partial:["Half done is half frozen. I expected the whole icicle.","I will call that a work in progress.","Not bad. Not good either. Somewhere in the slush between.","Hmm. My beard is undecided."],
+ fail:["I have seen better work from snowmen.","Do you know how many statues I have in my garden? Do not become one.","This goes in the minutes. In very cold ink.","I am not angry. I am simply lowering the temperature."],
+ severe:["Fetch my statue polish. We may need new decorations.","My ancestors are spinning in their glaciers.","Herald, cancel their dessert. And their spring.","I have frozen suppliers for less. Much less."]
+};
+const GAME={REACT,RULES,CLASSES,TAGS,SCENES,ENDINGS,T,cls,d20,rollTotal,tierOf,modOf,TIERS,lootOf,streakMult,storyOf,FROST,frostNeed};
 if(typeof module!=='undefined'&&module.exports)module.exports=GAME;else root.GAME=GAME;
 })(this);

@@ -78,11 +78,20 @@ function checkAuto() {
     if (H.runId + '|' + H.scene + '|' + H.phase === tag && allDone()) { advance(); broadcast(); }
   }, H.phase === 'roll' ? 4100 : H.phase === 'rescue' ? 2500 : 3500);
 }
+const VOTE_MS = 35000;
+let voteTimer = null;
 function advance() {
   switch (H.phase) {
     case 'lobby': H.phase = 'rules'; for (const p of players.values()) if (p.n) { p.lockC = p.c; p.lockRun = H.runId; } break;
     case 'rules': H.phase = 'intro'; H.scene = 0; break;
-    case 'intro': H.phase = 'vote'; H.hand = [0, 0, 0]; H.deadline = Date.now() + 45000; break;
+    case 'intro': {
+      H.phase = 'vote'; H.hand = [0, 0, 0]; H.deadline = Date.now() + VOTE_MS;
+      // when time runs out the vote closes by itself: most votes wins, ties (or no votes) are drawn at random
+      const tag = H.runId + '|' + H.scene + '|vote';
+      clearTimeout(voteTimer);
+      voteTimer = setTimeout(() => { if (H.runId + '|' + H.scene + '|' + H.phase === tag) { advance(); broadcast(); } }, VOTE_MS + 300);
+      break;
+    }
     case 'vote': {
       const tl = liveTally(); H.tally = tl; const max = Math.max(...tl);
       const tops = [0, 1, 2].filter(i => tl[i] === max);
@@ -365,9 +374,9 @@ const server = http.createServer(async (req, res) => {
     if (route === '/api/host') {
       if (b.key !== HOST_KEY) return json(res, 403, { error: 'bad_key' });
       if (b.action === 'next') { if (!b.from || b.from === H.runId + '|' + H.scene + '|' + H.phase) advance(); }
-      else if (b.action === 'reset') { clearTimeout(rescueTimer); clearTimeout(frostTimer); H = fresh(); for (const p of players.values()) resetStash(p); }
+      else if (b.action === 'reset') { clearTimeout(rescueTimer); clearTimeout(frostTimer); clearTimeout(voteTimer); H = fresh(); for (const p of players.values()) resetStash(p); }
       else if (b.action === 'guild' && H.phase === 'roll' && H.guild.length < 40) H.guild.push(G.d20());
-      else if (process.env.TEST_HOOKS === '1' && b.action === 'dmg' && typeof b.n === 'string') { for (const p of players.values()) if (p.n === b.n) p.dmg = Math.max(0, +b.d || 0); if (hpOf(p) <= 0) { p.out = true; p.fell = H.scene; } } // local testing only
+      else if (process.env.TEST_HOOKS === '1' && b.action === 'dmg' && typeof b.n === 'string') { for (const p of players.values()) if (p.n === b.n) { p.dmg = Math.max(0, +b.d || 0); if (hpOf(p) <= 0) { p.out = true; p.fell = H.scene; } } } // local testing only
       else if (b.action === 'kick' && typeof b.n === 'string') { for (const p of players.values()) if (p.n === b.n) { p.n = ''; p.c = ''; }  checkAuto(); }
       broadcast(); return json(res, 200, { ok: true });
     }
