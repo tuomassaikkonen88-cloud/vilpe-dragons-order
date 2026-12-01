@@ -587,7 +587,7 @@ function renderHost(){
     case 'lobby':
       h=`<div class="lobby3"><div style="display:grid;gap:10px;justify-items:start">
         <div class="qr">${qrData?`<img src="${qrData}" alt="QR code">`:''}</div>
-        <b class="callout" style="font-size:1.6rem">${bks('scanJoin')}</b><span class="muted">${bki('joinUrl')}</span><span class="joinurl">${esc(location.host)}</span>
+        <b class="callout" style="font-size:1.6rem">${bks('scanJoin')}</b>
         <div class="howto"><div class="eyebrow">How a scene works</div><ol>
           <li><span>🛒</span><span>The DM tells the story. Shop in the <b>Yule Market</b> on your phone.</span></li>
           <li><span>🗳️</span><span><b>Vote</b> for the guild's plan. Your best skills help most.</span></li>
