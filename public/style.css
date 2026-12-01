@@ -718,3 +718,7 @@ body.gold20.onfire::after,body.gold20.oniced::after{box-shadow:inset 0 0 0 4px r
 .loot.xprow .diafound .ico{width:26px;height:26px}
 body.onfire::after,body.oniced::after,body.gold20::after{inset:auto;top:var(--vvt,0);left:var(--vvl,0);width:var(--vvw,100vw);height:var(--vvh,100dvh)}
 .mathline .mpart{font-size:.8em;padding:0 .42em;vertical-align:.08em}
+
+/* boosted skills (Ridge Walker, Champion, Jack of All Trades) */
+.sk.boosted b{color:var(--gold)}
+.sk.boosted i{font-style:normal;color:var(--gold);font-size:.75em;margin-left:2px;vertical-align:.2em}

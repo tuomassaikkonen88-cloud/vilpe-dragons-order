@@ -266,6 +266,12 @@ const priceOf=(it,fx,n)=>Math.ceil((it.price+(it.step||0)*(n||0))*(1-((fx&&fx.di
 const isCrit=(r,fx)=>r===20||!!(fx&&fx.crit&&r>=fx.crit);
 // extra task-roll bonus on top of the class skill
 const bonusOf=(fx,clsId,tag)=>{if(!fx)return 0;let b=(fx.all||0)+((fx.sk&&fx.sk[tag])||0);const m=modOf(clsId,tag);if(fx.jack&&m<0)b-=m;const c=cls(clsId);if(fx.champ&&c&&c.tag===tag)b+=fx.champ;return b;};
+// for display: a hero's effective skill (class skill + Ridge Walker, Champion, Jack of All Trades) ...
+const skillOf=(h,tag,g)=>{const F=fxOf(h,g),m=modOf(h.c,tag),c=cls(h.c);let v=m+((F.sk&&F.sk[tag])||0);if(F.jack&&m<0)v-=m;if(F.champ&&c&&c.tag===tag)v+=F.champ;return v;};
+// ... and the flat bonuses that count on every roll, each with its source (Ioun Stone, Oath of Uptime, Eagle's Eye)
+const flatParts=(h,eagle)=>{const out=[];(h.inv||[]).forEach(id=>{const it=itemOf(id);if(it&&it.fx&&it.fx.all)out.push({l:it.en,n:it.fx.all});});
+  const sb=h.sub&&subOf(h.c,h.sub);if(sb&&sb.fx&&sb.fx.all)out.push({l:sb.en,n:sb.fx.all});const ft=h.feat&&featOf(h.feat);if(ft&&ft.fx&&ft.fx.all)out.push({l:ft.en,n:ft.fx.all});
+  if(eagle)out.push({l:"Eagle's Eye",n:1});return out;};
 // full task total: natural 1 = 0, critical (natural 20, or 19 for a Shadowblade) = +5
 const taskTotal=(r,clsId,tag,fx,extra)=>r===1?0:Math.max(0,r+modOf(clsId,tag)+bonusOf(fx,clsId,tag)+(extra||0))+(isCrit(r,fx)?5:0);
 
@@ -351,6 +357,6 @@ const REACT={
  severe:["Fetch my statue polish. We may need new decorations.","My ancestors are spinning in their glaciers.","Herald, cancel their dessert. And their spring.","I have frozen suppliers for less. Much less."]
 };
 const GAME={REACT,RULES,CLASSES,TAGS,SCENES,ENDINGS,T,cls,d20,rollTotal,tierOf,modOf,TIERS,lootOf,streakMult,storyOf,FROST,frostNeed,frostDmg,HIRE_MIN,HIRE_MOD,barAfter,
- START_GOLD,RESCUE_COST,REVIVE_HP,LEVELS,levelOf,XPV,ITEMS,SUBS,FEATS,LEGEND,itemOf,subOf,featOf,fxOf,maxHpOf,maxLuckOf,priceOf,isCrit,bonusOf,taskTotal};
+ START_GOLD,RESCUE_COST,REVIVE_HP,LEVELS,levelOf,XPV,ITEMS,SUBS,FEATS,LEGEND,itemOf,subOf,featOf,fxOf,maxHpOf,maxLuckOf,priceOf,isCrit,bonusOf,taskTotal,skillOf,flatParts};
 if(typeof module!=='undefined'&&module.exports)module.exports=GAME;else root.GAME=GAME;
 })(this);

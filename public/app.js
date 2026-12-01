@@ -1,6 +1,6 @@
 (function(){
 const {RULES,CLASSES,TAGS,SCENES,ENDINGS,T,cls,d20,rollTotal,tierOf,modOf,TIERS,storyOf,frostNeed,REACT,
-  ITEMS,SUBS,FEATS,LEGEND,LEVELS,levelOf,fxOf,priceOf,bonusOf,taskTotal,isCrit,START_GOLD,RESCUE_COST,REVIVE_HP,frostDmg,itemOf,subOf,featOf,HIRE_MIN,HIRE_MOD}=window.GAME;
+  ITEMS,SUBS,FEATS,LEGEND,LEVELS,levelOf,fxOf,priceOf,bonusOf,taskTotal,isCrit,skillOf,flatParts,START_GOLD,RESCUE_COST,REVIVE_HP,frostDmg,itemOf,subOf,featOf,HIRE_MIN,HIRE_MOD}=window.GAME;
 // English-only edition: mirror every text as .fi so the (formerly bilingual) TV helpers keep working
 SCENES.forEach(sc=>{sc.fi=sc.en;sc.o.forEach(o=>o.fi=o.en);});Object.values(ENDINGS).forEach(e=>e.fi=e.en);Object.values(TAGS).forEach(x=>x.fi=x.en);
 CLASSES.forEach(c=>c.fi=c.en);RULES.title.fi=RULES.title.en;RULES.quest.fi=RULES.quest.en;RULES.stake.fi=RULES.stake.en;RULES.cards.forEach(c=>c.fi=c.en);
@@ -16,9 +16,10 @@ const moodWord=m=>t('mood'+Math.min(4,Math.floor(m/20.001)));
 const tagLabel=tag=>L(TAGS[tag]);
 const sgn=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'±0';
 const modCls=n=>n>0?'mod-up':n<0?'mod-down':'mod-zero';
-const gearOf=(me,tag)=>bonusOf(fxOf(me,me.eagle?{all:1}:null),me.c,tag);
+const flatNow=me=>flatParts(me,me.eagle);
+const flatSum=me=>flatNow(me).reduce((a,x)=>a+x.n,0);
 const modPill=(n,lbl)=>`<span class="pill ${modCls(n)}">${lbl} ${sgn(n)}</span>`;
-const skillList=c=>Object.entries(c.sk).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<span class="sk ${modCls(v)}"><b class="num">${sgn(v)}</b> ${esc(tagLabel(k))}</span>`).join('');
+const skillList=(c,me)=>Object.entries(c.sk).map(([k,v])=>[k,v,me?skillOf(me,k):v]).sort((a,b)=>b[2]-a[2]||b[1]-a[1]).map(([k,v,e])=>`<span class="sk ${modCls(e)}${e!==v?' boosted':''}"${e!==v?` title="${sgn(v)} from your class, ${sgn(e-v)} from your subclass or feat"`:''}><b class="num">${sgn(e)}</b> ${esc(tagLabel(k))}${e!==v?'<i>★</i>':''}</span>`).join('');
 const modChips=tag=>[...CLASSES].sort((a,b)=>modOf(b.id,tag)-modOf(a.id,tag)).map(c=>`<span class="pill ${modCls(modOf(c.id,tag))}">${c.ic} ${sgn(modOf(c.id,tag))}</span>`).join('');
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const langSw=()=>'';
@@ -170,7 +171,7 @@ function renderPlayer(){
   document.body.classList.toggle('gold20',!!gold);
   document.body.classList.toggle('onfire',me.st>=2&&!me.out);document.body.classList.toggle('oniced',(me.cd>=2&&!(me.st>=2))||me.out);document.body.classList.toggle('frozen',!!me.out);
   h+=`<div class="hero${me.out?' isfrozen':''}">${portrait(me.c,'ph',me.a)}<div style="min-width:0"><div class="nm">${esc(me.n)}</div><small class="muted">${c.ic} ${esc(L(c))} · ${esc(t('lootClass'))}: ${c.loot==='coin'?'🪙 +3':'✨ +2'}</small>
-    <div class="hpline">${me.out?`<b class="frz">🧊 ${esc(t('fallen'))}</b>`:hearts(me.hp,me.max,(me.shield||0)+(me.ward||0))}${me.luck?` <span class="luckl">${luckPips(me.luck)}</span>`:''}</div>${lvHtml(me)}<div class="sklist row">${skillList(c)}</div>${stashHtml(me)}${gearHtml(me)}</div></div>`;
+    <div class="hpline">${me.out?`<b class="frz">🧊 ${esc(t('fallen'))}</b>`:hearts(me.hp,me.max,(me.shield||0)+(me.ward||0))}${me.luck?` <span class="luckl">${luckPips(me.luck)}</span>`:''}</div>${lvHtml(me)}<div class="sklist row">${skillList(c,me)}</div>${stashHtml(me)}${gearHtml(me)}</div></div>`;
   // what needs the hero's thumb first: an unrolled die or an open frost save go above level-up choices and revives
   const busy=(S.phase==='roll'&&me.r==null&&!me.out)||(S.phase==='frost'&&me.frost&&!me.frost.safe&&!me.frost.done);
   const extra=choiceHtml(me)+reviveHtml(me);
@@ -235,7 +236,7 @@ function playerBody(me,my){
     case 'intro':return storeHtml(me,head);
     case 'vote':
       return `<div class="card">${head}<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>${esc(t('voteNow'))}</b><span class="timer num js-timer"></span></div>
-       ${sc.o.map((o,i)=>`<button type="button" class="opt" data-vote="${i}" aria-pressed="${me.v===i}"><span class="ttl">${String.fromCharCode(65+i)}. ${esc(L(o).t)}</span><span class="meta"><span class="pill">${esc(tagLabel(o.tag))}</span><span class="pill ${modCls(modOf(me.c,o.tag))}">${sgn(modOf(me.c,o.tag))} ${esc(t('yourBonus'))}</span>${gearOf(me,o.tag)?modPill(gearOf(me,o.tag),'Gear'):''}</span></button>`).join('')}
+       ${sc.o.map((o,i)=>`<button type="button" class="opt" data-vote="${i}" aria-pressed="${me.v===i}"><span class="ttl">${String.fromCharCode(65+i)}. ${esc(L(o).t)}</span><span class="meta"><span class="pill">${esc(tagLabel(o.tag))}</span><span class="pill ${modCls(skillOf(me,o.tag))}">${sgn(skillOf(me,o.tag))} ${esc(t('yourBonus'))}${skillOf(me,o.tag)!==modOf(me.c,o.tag)?' ★':''}</span>${flatSum(me)?`<span class="pill mod-up">${sgn(flatSum(me))} every roll</span>`:''}</span></button>`).join('')}
        ${me.v>=0?`<div class="muted center">${esc(t('voted'))}</div>`:''}${me.out?`<div class="frznote">🧊 ${esc(t('frozenVote'))}</div>`:''}</div>`;
     case 'roll':{
       const o=sc.o[S.winner];let inner;
@@ -245,17 +246,17 @@ function playerBody(me,my){
         const gb=bonusOf(fxOf(me,me.eagle?{all:1}:null),me.c,o.tag);
         inner=`<div class="rollbig"><b>${esc(t('rollNow'))}</b>${me.hero?`<div class="herob">${ico('item-heroism')} Potion of Heroism: +3 on this roll</div>`:''}<button type="button" class="die" id="prollbtn" aria-label="${esc(t('tapRoll'))}">20</button><span class="muted">${esc(t('tapRoll'))}</span><span class="timer num js-timer"></span></div>`;
       }else{
-        const dc=S.dc||sc.dc,b=modOf(me.c,o.tag),gb=bonusOf(fxOf(me,me.eagle?{all:1}:null),me.c,o.tag),tot=me.rt!=null?me.rt:rollTotal(me.r,me.c,o.tag),below=tot<dc,crit=me.rcrit;
+        const dc=S.dc||sc.dc,b=skillOf(me,o.tag),tot=me.rt!=null?me.rt:rollTotal(me.r,me.c,o.tag),below=tot<dc,crit=me.rcrit;
         const part=(n,lbl)=>n?` <span class="mpart ${modCls(n)}">${n>0?'+':'−'}${Math.abs(n)}${lbl?` <small>${lbl}</small>`:''}</span>`:'';
         inner=`<div class="rollbig"><span class="muted">${esc(t('rolled'))}${me.rlk?` · 🍀×${me.rlk}`:''}</span><div class="die ${crit?'crit':me.r===1?'fum':''}">${me.r}</div>
-         <div class="mathline num">${me.r===1?'1 → 0':`${me.r}${part(b,esc(tagLabel(o.tag)))}${part(gb,'Gear')}${part(me.rhb,'Heroism')}${crit?` <span class="mpart mod-up">+5 <small>Critical</small></span>`:''} = <b>${tot}</b>`} <span class="muted">${esc(t('vsDc'))} ${dc}</span></div>
+         <div class="mathline num">${me.r===1?'1 → 0':`${me.r}${part(b,esc(tagLabel(o.tag)))}${flatNow(me).map(x=>part(x.n,esc(x.l))).join('')}${part(me.rhb,'Heroism')}${crit?` <span class="mpart mod-up">+5 <small>Critical</small></span>`:''} = <b>${tot}</b>`} <span class="muted">${esc(t('vsDc'))} ${dc}</span></div>
          ${crit?`<b class="t-legendary">${me.r===20?esc(t('nat20')):'CRITICAL 19! Shadowblade strikes!'}</b><div class="diahint">${ico('ui-diamond')} A diamond is yours when the fate is revealed!</div>`:me.r===1?`<b class="t-fail">${esc(t('nat1'))}</b>`:''}
          ${!me.rd&&me.luck>0?`<div class="luckbox"><div>${esc(t('belowDc'))}</div><button type="button" class="btn luck" id="pluck">${esc(t('luckUse'))} <small>(${me.luck} ${esc(t('luckLeft'))})</small></button><small class="muted">${esc(t('luckHelp'))}</small><button type="button" class="btn ghost" id="pkeep">${esc(t('keepRoll'))}</button><span class="timer num js-timer"></span></div>`
            :`<div class="muted">${me.rlk?esc(t('luckUsed'))+' ':''}${esc(t('waitReveal'))}</div>`}
          ${below&&me.rd?`<div class="frznote sm">❄️ Below the difficulty: if the plan doesn't fully succeed, you'll face a frostbite save.</div>`:''}</div>`;
       }
-      const hb=me.r==null?(me.hero?3:0):(me.rhb||0),gp=gearOf(me,o.tag);
-      return `<div class="card">${head}<div class="chosenl"><span class="muted">${esc(t('chosen'))}:</span> <b>${esc(L(o).t)}</b> <span class="pills">${modPill(modOf(me.c,o.tag),esc(tagLabel(o.tag)))}${gp?modPill(gp,'Gear'):''}${hb?modPill(hb,'Heroism'):''}</span></div>${inner}</div>`;}
+      const hb=me.r==null?(me.hero?3:0):(me.rhb||0),sk=skillOf(me,o.tag);
+      return `<div class="card">${head}<div class="chosenl"><span class="muted">${esc(t('chosen'))}:</span> <b>${esc(L(o).t)}</b> <span class="pills">${modPill(sk,esc(tagLabel(o.tag))+(sk!==modOf(me.c,o.tag)?' ★':''))}${flatNow(me).map(x=>modPill(x.n,esc(x.l))).join('')}${hb?modPill(hb,'Heroism'):''}</span></div>${inner}</div>`;}
     case 'rescue':{
       const R=S.rescue||{need:0,target:'partial'},o=sc.o[S.winner];const ok=R.need===0;
       return `<div class="card rcard">${head}${lootHtml(me)}<div class="rbig">${esc(t('rescueTitle'))}</div>
