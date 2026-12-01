@@ -703,3 +703,18 @@ body.gold20.onfire::after,body.gold20.oniced::after{box-shadow:inset 0 0 0 4px r
 .barnote.up{color:#ffd666;background:rgba(255,214,102,.1);border:1px solid rgba(255,214,102,.45)}
 .barnote.down{color:#9fdcff;background:rgba(159,220,255,.1);border:1px solid rgba(159,220,255,.45)}
 .hirenote{margin:6px 0 0;font-weight:700}
+
+/* v2.2: highlighted gear/heroism modifiers, aligned XP + diamond row, frame glued to the visible screen */
+.chosenl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.chosenl .pills{display:inline-flex;flex-wrap:wrap;gap:6px}
+.pill.mod-up{color:var(--good)}.pill.mod-down{color:var(--bad,#e86a5f)}
+.mpart{display:inline-flex;align-items:baseline;gap:3px;border-radius:99px;padding:0 .5em;font-weight:800;border:1px solid var(--line);background:var(--panel2)}
+.mpart.mod-up{color:var(--good);border-color:rgba(140,196,126,.5);background:rgba(140,196,126,.12)}
+.mpart.mod-down{color:var(--bad,#e86a5f);border-color:rgba(232,106,95,.5);background:rgba(232,106,95,.12)}
+.mpart small{font-size:.72em;font-weight:700;opacity:.9}
+.mathline{line-height:1.9}
+.loot.xprow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}
+.loot.xprow .diafound{font:inherit;font-weight:800;line-height:1.2;gap:6px}
+.loot.xprow .diafound .ico{width:26px;height:26px}
+body.onfire::after,body.oniced::after,body.gold20::after{inset:auto;top:var(--vvt,0);left:var(--vvl,0);width:var(--vvw,100vw);height:var(--vvh,100dvh)}
+.mathline .mpart{font-size:.8em;padding:0 .42em;vertical-align:.08em}
