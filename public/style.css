@@ -722,3 +722,11 @@ body.onfire::after,body.oniced::after,body.gold20::after{inset:auto;top:var(--vv
 /* boosted skills (Ridge Walker, Champion, Jack of All Trades) */
 .sk.boosted b{color:var(--gold)}
 .sk.boosted i{font-style:normal;color:var(--gold);font-size:.75em;margin-left:2px;vertical-align:.2em}
+
+/* TV lobby: the join address wraps, and a short how-it-works panel fills the left column */
+.joinurl{font-weight:800;overflow-wrap:anywhere;max-width:340px}
+.howto{margin-top:12px;max-width:340px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px 10px}
+.howto ol{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:9px}
+.howto li{display:grid;grid-template-columns:1.6em minmax(0,1fr);gap:6px;align-items:start;font-size:1.12rem;line-height:1.3}
+.howto li>span:first-child{text-align:center}
+.howto b{color:var(--gold)}

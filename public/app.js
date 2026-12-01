@@ -587,7 +587,15 @@ function renderHost(){
     case 'lobby':
       h=`<div class="lobby3"><div style="display:grid;gap:10px;justify-items:start">
         <div class="qr">${qrData?`<img src="${qrData}" alt="QR code">`:''}</div>
-        <b class="callout" style="font-size:1.6rem">${bks('scanJoin')}</b><span class="muted">${bki('joinUrl')}</span><span class="joinurl">${esc(location.host)}</span></div>
+        <b class="callout" style="font-size:1.6rem">${bks('scanJoin')}</b><span class="muted">${bki('joinUrl')}</span><span class="joinurl">${esc(location.host)}</span>
+        <div class="howto"><div class="eyebrow">How a scene works</div><ol>
+          <li><span>🛒</span><span>The DM tells the story. Shop in the <b>Yule Market</b> on your phone.</span></li>
+          <li><span>🗳️</span><span><b>Vote</b> for the guild's plan. Your best skills help most.</span></li>
+          <li><span>🎲</span><span><b>Roll</b> your d20. The guild's average decides the outcome.</span></li>
+          <li><span>✨</span><span>Fell short? <b>Rescue</b> it with your inspiration.</span></li>
+          <li><span>❄️</span><span>Rough roll? Resist the <b>frost</b> or lose a ❤️.</span></li>
+          <li><span>⭐</span><span>Earn <b>XP</b> and level up. A natural 20 gives a 💎 that thaws a frozen friend.</span></li>
+        </ol></div></div>
         <div style="display:grid;gap:16px;min-width:0;align-content:start"><div class="eyebrow">VILPE USA · Yuletide</div>
         <div class="narr lobbytxt">${esc(tf('prologue'))}</div>
         <div class="eyebrow">${bki('heroes')} · <span class="num">${ps.length}</span></div>
